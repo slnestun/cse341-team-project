@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 
-    <section class="user-dashboard" data-user-email="<%= user.email %>">
+    <section class="user-dashboard">
         <h1>Welcome, <%= user.displayName %>!</h1>
 
         <nav aria-label="Dashboard links">
@@ -31,14 +31,17 @@
 
     <script>
         const loadUserBookings = async () => {
-            const container = document.querySelector(".user-dashboard");
             const status = document.querySelector("#bookings-status");
             const list = document.querySelector("#user-bookings-list");
             const template = document.querySelector("#user-booking-template");
-            const userEmail = (container?.dataset.userEmail || "").trim().toLowerCase();
 
             try {
                 const response = await fetch("/api/bookings");
+
+                if (response.status === 401 || response.status === 403) {
+                    status.textContent = "Please sign in to view your bookings.";
+                    return;
+                }
 
                 if (response.status === 404) {
                     status.textContent = "Bookings are not available yet.";
@@ -50,33 +53,28 @@
                 }
 
                 const { bookings = [] } = await response.json();
-
-                const matchingBookings = bookings.filter((booking) => {
-                    const passengers = Array.isArray(booking.passengers) ? booking.passengers : [];
-                    return passengers.some(
-                        (passenger) => (passenger?.email || "").trim().toLowerCase() === userEmail
-                    );
-                });
-
                 const fragment = document.createDocumentFragment();
 
-                matchingBookings.forEach((booking) => {
+                bookings.forEach((booking) => {
                     const card = template.content.cloneNode(true);
+                    const passengerCount = Array.isArray(booking.passengers)
+                        ? booking.passengers.length
+                        : 0;
 
                     card.querySelector(".booking-id").textContent = booking.id;
                     card.querySelector(".booking-trip").textContent = `Trip: ${booking.tripId}`;
                     card.querySelector(".booking-day").textContent = `Day: ${booking.selectedDay}`;
                     card.querySelector(".booking-passengers").textContent =
-                        `Passengers: ${booking.passengers.length}`;
+                        `Passengers: ${passengerCount}`;
 
                     fragment.append(card);
                 });
 
                 list.replaceChildren(fragment);
                 status.textContent =
-                    matchingBookings.length === 0
-                        ? "No bookings match your email address."
-                        : `${matchingBookings.length} booking(s) found.`;
+                    bookings.length === 0
+                        ? "No bookings found for your account."
+                        : `${bookings.length} booking(s) found.`;
             } catch (error) {
                 console.error(error);
                 status.textContent = "Couldn’t load bookings. Please try again.";
