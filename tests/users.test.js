@@ -1,12 +1,31 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import request from 'supertest';
+import mongoose from 'mongoose';
 import app from '../app.js';
 import { createUser } from '../src/models/users.js';
 import User from '../src/models/schemas/users.js';
 import Role from '../src/models/schemas/roles.js';
 
 const password = 'TestPassword123';
+
+const testAccounts = [
+    {
+        displayName: 'Test Customer',
+        username: 'testcustomer',
+        email: 'customer@example.com'
+    },
+    {
+        displayName: 'Another Customer',
+        username: 'anothercustomer',
+        email: 'another@example.com'
+    },
+    {
+        displayName: 'Test Admin',
+        username: 'testadmin',
+        email: 'admin@example.com'
+    }
+];
 
 let customer;
 let anotherCustomer;
@@ -36,25 +55,21 @@ const login = async (email) => {
 };
 
 beforeEach(async () => {
-    customer = await createTestUser({
-        displayName: 'Test Customer',
-        username: 'testcustomer',
-        email: 'customer@example.com'
+    // Remove previous test accounts to prevent duplicate-key conflicts.
+    await User.deleteMany({
+        $or: [
+            { email: { $in: testAccounts.map((account) => account.email) } },
+            { username: { $in: testAccounts.map((account) => account.username) } }
+        ]
     });
 
-    anotherCustomer = await createTestUser({
-        displayName: 'Another Customer',
-        username: 'anothercustomer',
-        email: 'another@example.com'
-    });
-
-    admin = await createTestUser({
-        displayName: 'Test Admin',
-        username: 'testadmin',
-        email: 'admin@example.com'
-    });
+    customer = await createTestUser(testAccounts[0]);
+    anotherCustomer = await createTestUser(testAccounts[1]);
+    admin = await createTestUser(testAccounts[2]);
 
     const adminRole = await Role.findOne({ name: 'admin' });
+
+    expect(adminRole).not.toBeNull();
 
     await User.findByIdAndUpdate(admin._id, {
         role: adminRole._id
@@ -94,10 +109,12 @@ describe('User API authentication', () => {
         expect(response.status).toBe(401);
     });
 
-    test('returns only the current customer account', async () => {
+    test('returns users and currentUser for customers', async () => {
         const response = await customerAgent.get('/api/users');
 
         expect(response.status).toBe(200);
+        expect(response.body).toHaveProperty('users');
+        expect(response.body).toHaveProperty('currentUser');
         expect(response.body.users).toHaveLength(1);
         expect(response.body.users[0].email).toBe('customer@example.com');
         expect(response.body.currentUser.role).toBe('customer');
@@ -109,6 +126,8 @@ describe('User API authentication', () => {
         const response = await adminAgent.get('/api/users');
 
         expect(response.status).toBe(200);
+        expect(response.body).toHaveProperty('users');
+        expect(response.body).toHaveProperty('currentUser');
         expect(response.body.users).toHaveLength(3);
         expect(response.body.currentUser.role).toBe('admin');
 
@@ -215,8 +234,32 @@ describe('User account permissions', () => {
             .send({ displayName: 'Admin Updated Customer' });
 
         expect(response.status).toBe(200);
+        expect(response.body).toHaveProperty('message');
+        expect(response.body).toHaveProperty('user');
         expect(response.body.user.displayName).toBe(
             'Admin Updated Customer'
+        );
+    });
+
+    test('returns 409 when an email is already in use', async () => {
+        const response = await adminAgent
+            .put(`/api/users/${customer._id}`)
+            .send({ email: anotherCustomer.email });
+
+        expect(response.status).toBe(409);
+        expect(response.body.error).toBe(
+            'Username or email already exists'
+        );
+    });
+
+    test('returns 409 when a username is already in use', async () => {
+        const response = await adminAgent
+            .put(`/api/users/${customer._id}`)
+            .send({ username: anotherCustomer.username });
+
+        expect(response.status).toBe(409);
+        expect(response.body.error).toBe(
+            'Username or email already exists'
         );
     });
 
@@ -238,5 +281,81 @@ describe('User account permissions', () => {
         const deletedUser = await User.findById(anotherCustomer._id);
 
         expect(deletedUser).toBeNull();
+    });
+
+    test('allows customers to delete their own account and destroys their session', async () => {
+        const response = await customerAgent.delete(
+            `/api/users/${customer._id}`
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.message).toBe(
+            'Account deleted successfully'
+        );
+
+        const deletedUser = await User.findById(customer._id);
+        expect(deletedUser).toBeNull();
+
+        const subsequentResponse = await customerAgent.get('/api/users');
+
+        expect(subsequentResponse.status).toBe(401);
+    });
+});
+
+describe('User API ID validation', () => {
+    test('returns 400 for an invalid user ID', async () => {
+        const response = await adminAgent.get('/api/users/invalid-id');
+
+        expect(response.status).toBe(400);
+        expect(response.body.error).toBe('Invalid user ID');
+    });
+
+    test('returns 404 for a nonexistent user ID', async () => {
+        const nonexistentId = new mongoose.Types.ObjectId().toString();
+
+        const response = await adminAgent.get(
+            `/api/users/${nonexistentId}`
+        );
+
+        expect(response.status).toBe(404);
+        expect(response.body.error).toBe('User not found');
+    });
+
+    test('returns 400 when updating with an invalid user ID', async () => {
+        const response = await adminAgent
+            .put('/api/users/invalid-id')
+            .send({ displayName: 'Updated Name' });
+
+        expect(response.status).toBe(400);
+        expect(response.body.error).toBe('Invalid user ID');
+    });
+
+    test('returns 404 when updating a nonexistent user', async () => {
+        const nonexistentId = new mongoose.Types.ObjectId().toString();
+
+        const response = await adminAgent
+            .put(`/api/users/${nonexistentId}`)
+            .send({ displayName: 'Updated Name' });
+
+        expect(response.status).toBe(404);
+        expect(response.body.error).toBe('User not found');
+    });
+
+    test('returns 400 when deleting with an invalid user ID', async () => {
+        const response = await adminAgent.delete('/api/users/invalid-id');
+
+        expect(response.status).toBe(400);
+        expect(response.body.error).toBe('Invalid user ID');
+    });
+
+    test('returns 404 when deleting a nonexistent user', async () => {
+        const nonexistentId = new mongoose.Types.ObjectId().toString();
+
+        const response = await adminAgent.delete(
+            `/api/users/${nonexistentId}`
+        );
+
+        expect(response.status).toBe(404);
+        expect(response.body.error).toBe('User not found');
     });
 });

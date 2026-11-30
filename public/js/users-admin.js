@@ -8,34 +8,51 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentUser = null;
 
     const showMessage = (message, type = 'info') => {
+        if (!messageContainer) return;
+
         messageContainer.textContent = message;
         messageContainer.className = type;
     };
 
     const createElement = (tag, text, className = '') => {
         const element = document.createElement(tag);
-        element.textContent = text;
-        if (className) element.className = className;
+        element.textContent = text ?? '';
+
+        if (className) {
+            element.className = className;
+        }
+
         return element;
     };
 
+    const getErrorMessage = (data, fallback) => {
+        return data?.error || data?.message || fallback;
+    };
+
     const loadUsers = async () => {
-        loadingMessage.hidden = false;
+        if (loadingMessage) {
+            loadingMessage.hidden = false;
+        }
+
         usersContainer.replaceChildren();
 
         try {
             const response = await fetch('/api/users');
+            const data = await response.json();
 
             if (!response.ok) {
-                throw new Error('Unable to load user accounts.');
+                throw new Error(
+                    getErrorMessage(data, 'Unable to load user accounts.')
+                );
             }
 
-            const data = await response.json();
             currentUser = data.currentUser || null;
 
-            loadingMessage.hidden = true;
+            if (loadingMessage) {
+                loadingMessage.hidden = true;
+            }
 
-            if (!data.users || data.users.length === 0) {
+            if (!Array.isArray(data.users) || data.users.length === 0) {
                 showMessage('No user accounts found.');
                 return;
             }
@@ -43,7 +60,10 @@ document.addEventListener('DOMContentLoaded', () => {
             showMessage('');
             renderUsers(data.users);
         } catch (error) {
-            loadingMessage.hidden = true;
+            if (loadingMessage) {
+                loadingMessage.hidden = true;
+            }
+
             showMessage(error.message, 'error');
         }
     };
@@ -104,17 +124,29 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const response = await fetch(`/api/users/${user._id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ displayName, username, email })
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    displayName,
+                    username,
+                    email
+                })
             });
 
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.error || 'Unable to update user.');
+                throw new Error(
+                    getErrorMessage(data, 'Unable to update user.')
+                );
             }
 
-            showMessage(data.message || 'User updated successfully.', 'success');
+            showMessage(
+                data.message || 'User updated successfully.',
+                'success'
+            );
+
             await loadUsers();
         } catch (error) {
             showMessage(error.message, 'error');
@@ -122,7 +154,9 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const removeUser = async (user) => {
-        if (!confirm(`Delete the account for ${user.displayName}?`)) return;
+        if (!confirm(`Delete the account for ${user.displayName}?`)) {
+            return;
+        }
 
         try {
             const response = await fetch(`/api/users/${user._id}`, {
@@ -132,12 +166,21 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.error || 'Unable to delete user.');
+                throw new Error(
+                    getErrorMessage(data, 'Unable to delete user.')
+                );
             }
 
-            showMessage(data.message || 'User deleted successfully.', 'success');
+            const isCurrentUser =
+                currentUser &&
+                String(currentUser.id) === String(user._id);
 
-            if (currentUser && currentUser.id === user._id) {
+            showMessage(
+                data.message || 'User deleted successfully.',
+                'success'
+            );
+
+            if (isCurrentUser) {
                 window.location.href = '/login';
                 return;
             }

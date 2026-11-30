@@ -146,6 +146,23 @@ const openApiSpec = {
 				responses: {
 					200: {
 						description: "User updated successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										message: {
+											type: "string",
+											example: "User updated successfully",
+										},
+										user: {
+											$ref: "#/components/schemas/UserProfile",
+										},
+									},
+									required: ["message", "user"],
+								},
+							},
+						},
 					},
 					400: { description: "Invalid update data." },
 					401: { description: "Authentication required." },

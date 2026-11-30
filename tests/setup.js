@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, inject } from 'vitest';
 import { closeDb, connectToDb, getDb } from '../src/db/connect.js';
 import { initializeDatabase } from '../src/db/initialize.js';
 import { closeMongoose, connectMongoose } from '../src/db/mongoose.js';
+import User from '../src/models/schemas/users.js';
 
 process.env.SESSION_SECRET = 'test-session-secret';
 
@@ -21,8 +22,10 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   const db = getDb();
+
   await db.dropDatabase();
   await initializeDatabase(db);
+  await User.createIndexes();
 });
 
 afterAll(async () => {
