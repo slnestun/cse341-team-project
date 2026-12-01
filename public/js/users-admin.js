@@ -142,12 +142,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             }
 
+            await loadUsers();
+
             showMessage(
                 data.message || 'User updated successfully.',
                 'success'
             );
-
-            await loadUsers();
         } catch (error) {
             showMessage(error.message, 'error');
         }
@@ -175,17 +175,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentUser &&
                 String(currentUser.id) === String(user._id);
 
-            showMessage(
-                data.message || 'User deleted successfully.',
-                'success'
-            );
-
             if (isCurrentUser) {
+                showMessage(
+                    data.message || 'User deleted successfully.',
+                    'success'
+                );
+
                 window.location.href = '/login';
                 return;
             }
 
             await loadUsers();
+
+            showMessage(
+                data.message || 'User deleted successfully.',
+                'success'
+            );
         } catch (error) {
             showMessage(error.message, 'error');
         }

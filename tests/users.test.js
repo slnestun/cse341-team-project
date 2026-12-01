@@ -283,6 +283,29 @@ describe('User account permissions', () => {
         expect(deletedUser).toBeNull();
     });
 
+    test('invalidates another user session when an admin deletes their account', async () => {
+        const anotherCustomerAgent = await login('another@example.com');
+
+        const beforeDeletion = await anotherCustomerAgent.get('/api/users');
+        expect(beforeDeletion.status).toBe(200);
+
+        const deleteResponse = await adminAgent.delete(
+            `/api/users/${anotherCustomer._id}`
+        );
+
+        expect(deleteResponse.status).toBe(200);
+
+        const deletedUser = await User.findById(anotherCustomer._id);
+        expect(deletedUser).toBeNull();
+
+        const subsequentResponse = await anotherCustomerAgent.get('/api/users');
+
+        expect(subsequentResponse.status).toBe(401);
+        expect(subsequentResponse.body.message).toBe(
+            'Authentication required'
+        );
+    });
+
     test('allows customers to delete their own account and destroys their session', async () => {
         const response = await customerAgent.delete(
             `/api/users/${customer._id}`
