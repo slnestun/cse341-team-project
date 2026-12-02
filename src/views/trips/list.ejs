@@ -5,15 +5,17 @@
 
 <div id="filters">
     Search by Region:
-    <select id="region-filter">
+    <select id="region-filter" disabled aria-describedby="filters-coming-soon">
         <option value="all">All Regions</option>
     </select>
 
     Search by Season:
-    <select id="season-filter">
+    <select id="season-filter" disabled aria-describedby="filters-coming-soon">
         <option value="all">Any Season</option>
     </select>
 </div>
+
+<p id="filters-coming-soon">Region and season filters will be available in the next update.</p>
 
 <p id="trips-loading">Loading trips...</p>
 
@@ -21,9 +23,15 @@
     Unable to load trips right now. Please try again later.
 </p>
 
-<p id="trips-empty" hidden>No trips match your selected filters.</p>
+<p id="trips-empty" hidden>No trips are available.</p>
 
 <div class="routes-grid" id="trips-list"></div>
+
+<nav id="trip-pagination" aria-label="Trip list pagination">
+    <button type="button" id="trips-previous">Previous</button>
+    <span id="trips-page-summary" aria-live="polite"></span>
+    <button type="button" id="trips-next">Next</button>
+</nav>
 
 <template id="trip-card-template">
     <div class="route-card">
