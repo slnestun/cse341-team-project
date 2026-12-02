@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { homePage, aboutPage, testErrorPage } from "./index.js";
 import { trainsPage } from "./trains.js";
-import { listTripsPage, tripDetailsPage } from "../controllers/trips.js";
+import {
+	listTripsPage,
+	tripDetailsPage,
+	tripsAdminPage,
+} from "../controllers/trips.js";
 import {
 	bookingsAdminPage,
 	bookingPage,
@@ -26,6 +30,7 @@ router.get("/trains", trainsPage);
 
 router.get("/trips", listTripsPage);
 router.get("/trips/:tripId", tripDetailsPage);
+router.get("/trips-admin", requirePageRole("admin"), tripsAdminPage);
 
 router.get("/register", registerPage);
 router.post("/register", register);
