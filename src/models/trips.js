@@ -35,3 +35,14 @@ export async function getPaginatedTrips({ page, limit }) {
 
   return { trips, totalItems };
 }
+
+export async function getPaginatedTrips({ page, limit }) {
+  const skip = (page - 1) * limit;
+
+  const [trips, totalItems] = await Promise.all([
+    trip.find({}).sort({ id: 1 }).skip(skip).limit(limit).lean(),
+    trip.countDocuments()
+  ]);
+
+  return { trips, totalItems };
+}
