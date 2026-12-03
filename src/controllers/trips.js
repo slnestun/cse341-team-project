@@ -1,22 +1,63 @@
 import {
-	getAllTrips as findAllTrips,
-	getTripById as findTripById,
-} from "../models/trips.js";
-import { getDb } from "../db/connect.js";
-import { updateTrip as saveTripChanges } from "../models/trips.js";
-import { deleteTrip as removeTrip } from "../models/trips.js";
+    getPaginatedTrips,
+    getTripById as findTripById,
+    updateTrip as saveTripChanges,
+    deleteTrip as removeTrip
+} from '../models/trips.js';
+import { getDb } from '../db/connect.js';
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 100;
+
+const parsePositiveInteger = (value, defaultValue) => {
+    if (value === undefined) {
+        return defaultValue;
+    }
+
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        return null;
+    }
+
+    const parsedValue = Number(value);
+
+    return Number.isSafeInteger(parsedValue) && parsedValue > 0
+        ? parsedValue
+        : null;
+};
 
 // GET /api/trips
 const getAllTrips = async (req, res) => {
-	try {
-		const trips = await findAllTrips();
-		return res.status(200).json({ trips });
-	} catch (error) {
-		console.error("Error retrieving trips:", error);
-		return res.status(500).json({
-			message: "Unable to retrieve trips.",
-		});
-	}
+    const page = parsePositiveInteger(req.query.page, DEFAULT_PAGE);
+    const limit = parsePositiveInteger(req.query.limit, DEFAULT_LIMIT);
+
+    if (page === null || limit === null || limit > MAX_LIMIT) {
+        return res.status(400).json({
+            message: `page must be a positive integer and limit must be a positive integer no greater than ${MAX_LIMIT}.`
+        });
+    }
+
+    try {
+        const { trips, totalItems } = await getPaginatedTrips({ page, limit });
+        const totalPages = Math.ceil(totalItems / limit);
+
+        return res.status(200).json({
+            trips,
+            pagination: {
+                page,
+                limit,
+                totalItems,
+                totalPages,
+                hasPreviousPage: page > 1,
+                hasNextPage: page < totalPages
+            }
+        });
+    } catch (error) {
+        console.error('Error retrieving trips:', error);
+        return res.status(500).json({
+            message: 'Unable to retrieve trips.'
+        });
+    }
 };
 
 // GET /api/trips/:id
