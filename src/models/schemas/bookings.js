@@ -35,6 +35,11 @@ const bookingSchema = new mongoose.Schema(
       unique: true,
       trim: true,
     },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     createdAt: {
       type: String,
       required: true,

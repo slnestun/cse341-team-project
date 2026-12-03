@@ -16,8 +16,14 @@ import { getAllTicketClasses } from "../models/ticket-classes.js";
 const isAdmin = (user) => user?.role === "admin";
 
 const canAccessBooking = (user, booking) => {
-	if (!user) return false;
+	if (!user || !booking) return false;
 	if (isAdmin(user)) return true;
+
+	const userId = String(user.id || "").trim();
+	const ownerId = String(booking.userId ?? booking.createdBy ?? "").trim();
+	if (userId && ownerId && ownerId === userId) {
+		return true;
+	}
 
 	const userEmail = String(user.email || "").trim().toLowerCase();
 	if (!userEmail) return false;
@@ -33,7 +39,7 @@ export async function getAllBookings(req, res) {
 	try {
 		const bookings = isAdmin(req.user)
 			? await findAllBookings()
-			: await getBookingByPassengerEmail(req.user?.email);
+			: await getBookingByPassengerEmail(req.user?.email, req.user?.id);
 
 		return res.status(200).json({ bookings });
 	} 
@@ -187,6 +193,7 @@ const bookingPage = async (req, res) => {
 const processBookingRequest = async (req, res) => {
 	const bookingData = {
 		...req.body,
+		userId: req.user?.id || null,
 		id: generateConfirmationCode(),
 		createdAt: new Date().toISOString(),
 	};
