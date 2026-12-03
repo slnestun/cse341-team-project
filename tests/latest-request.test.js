@@ -18,19 +18,19 @@ describe('latest request coordination', () => {
         const secondResponse = createDeferred();
         let displayedResult = '';
 
-        const firstRequest = latestRequest.begin();
-        const applyFirstResult = firstResponse.promise.then((result) => {
-            if (firstRequest.isCurrent()) {
+        const applyResult = async (request, response) => {
+            const result = await response.promise;
+
+            if (request.isCurrent()) {
                 displayedResult = result;
             }
-        });
+        };
+
+        const firstRequest = latestRequest.begin();
+        const applyFirstResult = applyResult(firstRequest, firstResponse);
 
         const secondRequest = latestRequest.begin();
-        const applySecondResult = secondResponse.promise.then((result) => {
-            if (secondRequest.isCurrent()) {
-                displayedResult = result;
-            }
-        });
+        const applySecondResult = applyResult(secondRequest, secondResponse);
 
         expect(firstRequest.signal.aborted).toBe(true);
 
