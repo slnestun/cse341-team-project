@@ -25,6 +25,7 @@ import {
     userDashboardPage
 } from '../controllers/auth.js';
 import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
+import { usersAdminPage } from "../controllers/users.js";
 
 const router = Router();
 
@@ -45,6 +46,7 @@ router.post('/login', login);
 router.post('/logout', logout);
 router.get('/dashboard', requirePageLogin, userDashboardPage);
 router.get('/admin', requirePageRole('admin'), adminDashboardPage);
+router.get("/users-admin", requirePageLogin, usersAdminPage);
 
 // Booking routes
 router.get('/bookings-admin', bookingsAdminPage);
