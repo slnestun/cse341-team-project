@@ -428,8 +428,31 @@ const openApiSpec = {
 		"/api/trips": {
 			get: {
 				tags: ["Trips"],
-				summary: "Get all trips",
-				description: "Returns all available scenic train trips.",
+				summary: "Get a paginated list of trips",
+				description: "Returns scenic train trips in stable, paginated result sets.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						description: "Page number to return. Defaults to 1.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							default: 1,
+						},
+					},
+					{
+						name: "limit",
+						in: "query",
+						description: "Number of trips per page. Defaults to 10 and cannot exceed 100.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							maximum: 100,
+							default: 10,
+						},
+					},
+				],
 				responses: {
 					200: {
 						description: "Trips retrieved successfully.",
@@ -444,7 +467,36 @@ const openApiSpec = {
 												$ref: "#/components/schemas/Trip",
 											},
 										},
+										pagination: {
+											type: "object",
+											required: [
+												"page",
+												"limit",
+												"totalItems",
+												"totalPages",
+												"hasPreviousPage",
+												"hasNextPage",
+											],
+											properties: {
+												page: { type: "integer", example: 1 },
+												limit: { type: "integer", example: 10 },
+												totalItems: { type: "integer", example: 24 },
+												totalPages: { type: "integer", example: 3 },
+												hasPreviousPage: { type: "boolean", example: false },
+												hasNextPage: { type: "boolean", example: true },
+											},
+										},
 									},
+								},
+							},
+						},
+					},
+					400: {
+						description: "Invalid pagination parameters.",
+						content: {
+							"application/json": {
+								example: {
+									message: "page must be a positive integer and limit must be a positive integer no greater than 100.",
 								},
 							},
 						},
