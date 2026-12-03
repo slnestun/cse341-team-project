@@ -1,4 +1,6 @@
 
+import { createLatestRequest } from './latest-request.js';
+
 const hookTripsCatalog = async () => {
     const listEl = document.getElementById('trips-list');
     const templateEl = document.getElementById('trip-card-template');
@@ -19,6 +21,7 @@ const hookTripsCatalog = async () => {
 
     let currentPage = 1;
     let searchTimer;
+    const latestRequest = createLatestRequest();
 
     const populateFilter = (select, options, allLabel) => {
         if (!select || !Array.isArray(options)) {
@@ -94,6 +97,8 @@ const hookTripsCatalog = async () => {
     };
 
     const loadTrips = async (page) => {
+        const request = latestRequest.begin();
+
         if (loadingEl) {
             loadingEl.hidden = false;
             loadingEl.textContent = 'Loading trips...';
@@ -116,7 +121,9 @@ const hookTripsCatalog = async () => {
                 }
             });
 
-            const response = await fetch(`/api/trips?${parameters}`);
+            const response = await fetch(`/api/trips?${parameters}`, {
+                signal: request.signal
+            });
 
             if (!response.ok) {
                 throw new Error(`Failed to load trips (${response.status})`);
@@ -128,6 +135,10 @@ const hookTripsCatalog = async () => {
 
             if (!pagination) {
                 throw new Error('Pagination information was not provided.');
+            }
+
+            if (!request.isCurrent()) {
+                return;
             }
 
             currentPage = pagination.page;
@@ -150,13 +161,17 @@ const hookTripsCatalog = async () => {
             }
 
         } catch (error) {
+            if (error.name === 'AbortError' || !request.isCurrent()) {
+                return;
+            }
+
             console.error('Error loading trips:', error);
 
             if (errorEl) {
                 errorEl.hidden = false;
             }
         } finally {
-            if (loadingEl) {
+            if (loadingEl && request.isCurrent()) {
                 loadingEl.hidden = true;
             }
         }
