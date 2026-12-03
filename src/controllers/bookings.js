@@ -89,11 +89,13 @@ const processBookingRequest = async (req, res) => {
 			);
 	}
 	const bookingData = {
-		...req.body,
 		id: generateConfirmationCode(),
 		createdAt: new Date().toISOString(),
 		tripId: trip.id,
 		scheduleId: String(schedule.id),
+		ticketClass: req.body.ticketClass,
+		selectedDay: req.body.selectedDay,
+		passengers: req.body.passengers,
 	};
 
 	const booking = await createBooking(bookingData);
