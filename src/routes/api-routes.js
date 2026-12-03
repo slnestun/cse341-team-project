@@ -29,7 +29,7 @@ import {
   updateUser,
   deleteUser,
 } from "../controllers/users.js";
-import { requireApiLogin } from "../middleware/auth.js";
+
 
 const router = Router();
 

@@ -1,3 +1,11 @@
+const unauthorizedResponse = {
+	description: "Authentication required. The request has no valid session.",
+	content: {
+		"application/json": {
+			example: { message: "Authentication required" },
+		},
+	},
+};
 
 const openApiSpec = {
 	openapi: "3.0.3",
@@ -211,6 +219,8 @@ const openApiSpec = {
 			get: {
 				tags: ["Bookings"],
 				summary: "Get all bookings",
+				description:
+					"Admins receive all bookings. Customers receive only their own bookings: those linked to their account (`userId`) or that include their email in `passengers`. Requires authentication.",
 				responses: {
 					200: {
 						description: "Bookings retrieved successfully.",
@@ -231,6 +241,7 @@ const openApiSpec = {
 							},
 						},
 					},
+					401: unauthorizedResponse,
 					500: {
 						description: "Unable to load bookings.",
 						content: {
@@ -261,7 +272,7 @@ const openApiSpec = {
 				tags: ["Bookings"],
 				summary: "Update a booking",
 				description:
-					"Updates editable fields (`ticketClass`, `selectedDay`, `passengers`) of a booking. Admins can update any booking; customers can only update bookings that include their email in `passengers`.",
+					"Updates editable fields (`ticketClass`, `selectedDay`, `passengers`) of a booking. Requires authentication. Admins can update any booking; customers can only update bookings linked to their account (`userId`) or that include their email in `passengers`.",
 				requestBody: {
 					required: true,
 					content: {
@@ -361,7 +372,7 @@ const openApiSpec = {
 				tags: ["Bookings"],
 				summary: "Delete a booking",
 				description:
-					"Deletes a booking by confirmation code. Admins can delete any booking; customers can only delete bookings that include their email in `passengers`.",
+					"Deletes a booking by confirmation code. Requires authentication. Admins can delete any booking; customers can only delete bookings linked to their account (`userId`) or that include their email in `passengers`.",
 				responses: {
 					200: {
 						description: "Booking deleted successfully.",
@@ -738,6 +749,7 @@ const openApiSpec = {
 				properties: {
 					id: { type: "string", example: "JRDC07XW6Y" },
 					createdAt: { type: "string", format: "date-time" },
+					userId: {type: "string", nullable: true, description: "ID of the user account that created the booking, if any.",},
 					scheduleId: { type: "string" },
 					tripId: { type: "string", example: "winter-wetlands" },
 					ticketClass: { type: "string" },

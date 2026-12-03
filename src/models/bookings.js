@@ -1,5 +1,6 @@
 //src/models/bookings.js.
 import booking from "./schemas/bookings.js";
+import mongoose from "mongoose";
 
 export async function getBookingById(id) {
 	return booking.findOne({ id }).lean();
@@ -9,7 +10,7 @@ export async function getAllBookings() {
 	return booking.find({}).lean();
 }
 
-export async function getBookingByPassengerEmail(email){
+export async function getBookingByPassengerEmail(email, userId) {
 	const normalizedEmail = String(email || "").trim().toLowerCase();
 	const conditions = [];
 
@@ -18,20 +19,19 @@ export async function getBookingByPassengerEmail(email){
 	}
 
 	if (userId && mongoose.Types.ObjectId.isValid(userId)) {
-		const objectId = new mongoose.Types.ObjectId(userId);
-		conditions.push({ userId: objectId }, { createdBy: objectId });
+		conditions.push({ userId: new mongoose.Types.ObjectId(userId) });
 	}
 
 	if (conditions.length === 0) {
 		return [];
 	}
 
-
 	return booking
-		.find({ "passengers.email": normalizedEmail })
+		.find({ $or: conditions })
 		.lean()
 		.collation({ locale: "en", strength: 2 });
 }
+
 
 export const createBooking = async (bookingData) => {
 	const newBooking = await booking.create(bookingData);
