@@ -1,3 +1,4 @@
+
 const openApiSpec = {
 	openapi: "3.0.3",
 	info: {
@@ -26,11 +27,186 @@ const openApiSpec = {
 			description: "Train information",
 		},
 		{
+			name: "Stations",
+			description: "Train station information",
+		},
+		{
+			name: "Bookings",
+			description: "Booking management information",
+		},
+		{
 			name: "Ticket Classes",
 			description: "Ticket class availability and pricing information",
 		},
+		{
+			name: "Users",
+			description: "User account management",
+		},
 	],
 	paths: {
+		"/api/users": {
+			get: {
+				tags: ["Users"],
+				summary: "Get user accounts",
+				description:
+					"Admins can view all user accounts. Customers can only view their own account. Requires authentication.",
+				responses: {
+					200: {
+						description: "User accounts retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										users: {
+											type: "array",
+											items: {
+												$ref: "#/components/schemas/UserProfile",
+											},
+										},
+										currentUser: {
+											type: "object",
+											properties: {
+												id: { type: "string" },
+												role: {
+													type: "string",
+													enum: ["admin", "customer"],
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+					401: {
+						description: "Authentication required.",
+					},
+					500: {
+						description: "Failed to fetch users.",
+					},
+				},
+			},
+		},
+		"/api/users/{id}": {
+			get: {
+				tags: ["Users"],
+				summary: "Get a user by ID",
+				description:
+					"Admins can view any account. Customers can only view their own account.",
+				parameters: [
+					{
+						name: "id",
+						in: "path",
+						required: true,
+						schema: { type: "string" },
+					},
+				],
+				responses: {
+					200: {
+						description: "User retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									$ref: "#/components/schemas/UserProfile",
+								},
+							},
+						},
+					},
+					400: { description: "Invalid user ID." },
+					401: { description: "Authentication required." },
+					403: { description: "Forbidden." },
+					404: { description: "User not found." },
+					500: { description: "Failed to fetch user." },
+				},
+			},
+			put: {
+				tags: ["Users"],
+				summary: "Update a user account",
+				description:
+					"Users can update their own account. Admins can update any account. Role and password hash cannot be changed through this endpoint.",
+				parameters: [
+					{
+						name: "id",
+						in: "path",
+						required: true,
+						schema: { type: "string" },
+					},
+				],
+				requestBody: {
+					required: true,
+					content: {
+						"application/json": {
+							schema: {
+								type: "object",
+								properties: {
+									displayName: { type: "string" },
+									username: { type: "string" },
+									email: {
+										type: "string",
+										format: "email",
+									},
+								},
+							},
+						},
+					},
+				},
+				responses: {
+					200: {
+						description: "User updated successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										message: {
+											type: "string",
+											example: "User updated successfully",
+										},
+										user: {
+											$ref: "#/components/schemas/UserProfile",
+										},
+									},
+									required: ["message", "user"],
+								},
+							},
+						},
+					},
+					400: { description: "Invalid update data." },
+					401: { description: "Authentication required." },
+					403: { description: "Forbidden." },
+					404: { description: "User not found." },
+					409: {
+						description: "Username or email already exists.",
+					},
+					500: { description: "Failed to update user." },
+				},
+			},
+			delete: {
+				tags: ["Users"],
+				summary: "Delete a user account",
+				description:
+					"Users can delete their own account. Admins can delete any account. Deleting your own account ends your session.",
+				parameters: [
+					{
+						name: "id",
+						in: "path",
+						required: true,
+						schema: { type: "string" },
+					},
+				],
+				responses: {
+					200: {
+						description: "User account deleted successfully.",
+					},
+					400: { description: "Invalid user ID." },
+					401: { description: "Authentication required." },
+					403: { description: "Forbidden." },
+					404: { description: "User not found." },
+					500: { description: "Failed to delete user." },
+				},
+			},
+		},
 		"/api/bookings": {
 			get: {
 				tags: ["Bookings"],
@@ -421,6 +597,67 @@ const openApiSpec = {
 				},
 			},
 		},
+		"/api/stations": {
+			get: {
+				tags: ["Stations"],
+				summary: "Get all stations",
+				description: "Returns a list of all train stations.",
+				responses: {
+					200: {
+						description: "Stations retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "array",
+									items: {
+										$ref: "#/components/schemas/Station",
+									},
+								},
+							},
+						},
+					},
+					500: {
+						description: "Failed to fetch stations.",
+					},
+				},
+			},
+		},
+		"/api/stations/{id}": {
+			get: {
+				tags: ["Stations"],
+				summary: "Get a station by ID",
+				parameters: [
+					{
+						name: "id",
+						in: "path",
+						required: true,
+						description: "The unique station ID (e.g., nagoya, osaka).",
+						schema: {
+							type: "string",
+							example: "nagoya",
+						},
+					},
+				],
+				responses: {
+					200: {
+						description: "Station retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									$ref: "#/components/schemas/Station",
+								},
+							},
+						},
+					},
+					404: {
+						description: "Station not found.",
+					},
+					500: {
+						description: "Failed to fetch station.",
+					},
+				},
+			},
+		},
 		"/api/ticket-classes": {
 			get: {
 				tags: ["Ticket Classes"],
@@ -478,6 +715,24 @@ const openApiSpec = {
 	},
 	components: {
 		schemas: {
+			UserProfile: {
+				type: "object",
+				properties: {
+					_id: { type: "string" },
+					displayName: { type: "string" },
+					username: { type: "string" },
+					email: { type: "string", format: "email" },
+					role: {
+						type: "object",
+						properties: {
+							name: {
+								type: "string",
+								enum: ["admin", "customer"],
+							},
+						},
+					},
+				},
+			},
 			Booking: {
 				type: "object",
 				properties: {
@@ -583,6 +838,21 @@ const openApiSpec = {
 					description: { type: "string" },
 					bestFor: { type: "string" },
 					imageUrl: { type: "string" },
+				},
+			},
+			Station: {
+				type: "object",
+				properties: {
+					id: { type: "string", example: "nagoya" },
+					name: { type: "string", example: "Nagoya Station" },
+					prefecture: { type: "string", example: "Aichi" },
+					region: { type: "string", example: "Chubu" },
+					facilities: {
+						type: "array",
+						items: { type: "string" },
+						example: ["wifi", "luggage_storage", "restaurants"],
+					},
+					description: { type: "string" },
 				},
 			},
 		},

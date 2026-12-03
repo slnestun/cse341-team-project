@@ -1,23 +1,23 @@
+
 import { Router } from "express";
 import { requirePageLogin, requirePageRole } from "../middleware/auth.js";
 import { homePage, aboutPage, testErrorPage } from "./index.js";
 import { trainsPage } from "./trains.js";
 import { listTripsPage, tripDetailsPage } from "../controllers/trips.js";
 import {
-	bookingsAdminPage,
-	bookingPage,
-	processBookingRequest,
-	confirmationPage,
+    bookingsAdminPage,
+    bookingPage,
+    processBookingRequest,
+    confirmationPage,
 } from "../controllers/bookings.js";
 import {
-	adminDashboardPage,
-	login,
-	loginPage,
-	logout,
-	register,
-	registerPage,
+    adminDashboardPage,
+    login,
+    loginPage,
+    logout,
+    register,
+    registerPage,
 } from "../controllers/auth.js";
-
 
 const router = Router();
 
@@ -33,6 +33,7 @@ router.post("/register", register);
 router.get("/login", loginPage);
 router.post("/login", login);
 router.post("/logout", logout);
+
 router.get("/admin", requirePageRole("admin"), adminDashboardPage);
 
 
