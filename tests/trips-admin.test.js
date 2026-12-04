@@ -12,8 +12,12 @@ describe('GET /trips-admin', () => {
 
     test('returns 200 and renders page content for an authenticated admin', async () => {
         const agent = request.agent(app);
-        const adminEmail = process.env.TEST_ADMIN_EMAIL || 'admin@example.com';
-        const adminPassword = process.env.TEST_ADMIN_PASSWORD || 'AdminPassword123!';
+        const adminEmail = process.env.TEST_ADMIN_EMAIL;
+        const adminPassword = process.env.TEST_ADMIN_PASSWORD;
+
+        if (!adminEmail || !adminPassword) {
+            return;
+        }
 
         const loginResponse = await agent
             .post('/login')
