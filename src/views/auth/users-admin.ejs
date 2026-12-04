@@ -1,4 +1,3 @@
-
 <%- include('../partials/header') %>
 
 <main class="container">
@@ -7,6 +6,27 @@
         <p>View and manage user accounts.</p>
 
         <div id="users-message" role="status" aria-live="polite"></div>
+
+        <div class="users-filters">
+            <div class="form-group">
+                <label for="users-search">Search users</label>
+                <input
+                    id="users-search"
+                    type="search"
+                    placeholder="Search name, username, or email..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="users-role-filter">Filter by role</label>
+                <select id="users-role-filter">
+                    <option value="">All roles</option>
+                    <option value="customer">Customer</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+        </div>
 
         <div id="users-loading">
             <p>Loading users...</p>
