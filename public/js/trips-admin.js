@@ -26,10 +26,13 @@ const hookTripsAdmin = () => {
         season: 'all',
         search: ''
     };
-    let optionsInitialized = false;
+    const knownRegions = new Set();
+    const knownSeasons = new Set();
+
+    const getTripSeason = (trip) => trip.bestSeason ?? trip.season ?? '';
 
     const populateSelectOptions = (selectEl, values, defaultLabel) => {
-        if (!selectEl || !Array.isArray(values)) {
+        if (!selectEl) {
             return;
         }
 
@@ -52,6 +55,71 @@ const hookTripsAdmin = () => {
         selectEl.value = values.includes(currentValue) ? currentValue : 'all';
     };
 
+    const syncFilterOptions = (trips) => {
+        let added = false;
+
+        trips.forEach((trip) => {
+            if (typeof trip.region === 'string' && trip.region.trim()) {
+                const normalizedRegion = trip.region.trim().toLowerCase();
+                if (!knownRegions.has(normalizedRegion)) {
+                    knownRegions.add(normalizedRegion);
+                    added = true;
+                }
+            }
+
+            const seasonVal = getTripSeason(trip);
+            if (typeof seasonVal === 'string' && seasonVal.trim()) {
+                const normalizedSeason = seasonVal.trim().toLowerCase();
+                if (!knownSeasons.has(normalizedSeason)) {
+                    knownSeasons.add(normalizedSeason);
+                    added = true;
+                }
+            }
+        });
+
+        if (added) {
+            populateSelectOptions(
+                regionSelect,
+                Array.from(knownRegions).sort(),
+                'All Regions'
+            );
+            populateSelectOptions(
+                seasonSelect,
+                Array.from(knownSeasons).sort(),
+                'Any Season'
+            );
+        }
+    };
+
+    const matchesActiveFilters = (trip) => {
+        const selectedRegion = activeFilters.region?.toLowerCase() || 'all';
+        if (selectedRegion !== 'all') {
+            const tripRegion = (trip.region ?? '').toString().trim().toLowerCase();
+            if (tripRegion !== selectedRegion) {
+                return false;
+            }
+        }
+
+        const selectedSeason = activeFilters.season?.toLowerCase() || 'all';
+        if (selectedSeason !== 'all') {
+            const tripSeason = getTripSeason(trip).toString().trim().toLowerCase();
+            if (tripSeason !== selectedSeason) {
+                return false;
+            }
+        }
+
+        const query = activeFilters.search.trim().toLowerCase();
+        if (query) {
+            const name = (trip.name ?? '').toString().toLowerCase();
+            const description = (trip.description ?? '').toString().toLowerCase();
+            if (!name.includes(query) && !description.includes(query)) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+
     const renderTrips = (trips) => {
         const fragment = document.createDocumentFragment();
 
@@ -72,11 +140,12 @@ const hookTripsAdmin = () => {
             card.querySelector('[data-field="distance"]').textContent = trip.distance ?? '';
             card.querySelector('[data-field="description"]').textContent = trip.description ?? '';
 
+            const seasonVal = getTripSeason(trip);
             const seasonEl = card.querySelector('[data-field="season"]');
             if (seasonEl) {
-                seasonEl.textContent = trip.bestSeason ? `Best in ${trip.bestSeason}` : '';
-                if (trip.bestSeason) {
-                    seasonEl.classList.add(`season-${trip.bestSeason}`);
+                seasonEl.textContent = seasonVal ? `Best in ${seasonVal}` : '';
+                if (seasonVal) {
+                    seasonEl.classList.add(`season-${seasonVal}`);
                 }
             }
 
@@ -101,20 +170,15 @@ const hookTripsAdmin = () => {
             limit: '10'
         });
 
-        if (activeFilters.region && activeFilters.region !== 'all') {
-            params.set('region', activeFilters.region);
-        }
-
-        if (activeFilters.season && activeFilters.season !== 'all') {
-            params.set('season', activeFilters.season);
-        }
-
-        const trimmedSearch = activeFilters.search.trim();
-        if (trimmedSearch) {
-            params.set('search', trimmedSearch);
-        }
-
         return params.toString();
+    };
+
+    const hasActiveFilters = () => {
+        return (
+            (activeFilters.region && activeFilters.region !== 'all') ||
+            (activeFilters.season && activeFilters.season !== 'all') ||
+            Boolean(activeFilters.search.trim())
+        );
     };
 
     const loadTrips = async (page) => {
@@ -135,21 +199,18 @@ const hookTripsAdmin = () => {
             }
 
             const payload = await response.json();
-            const trips = Array.isArray(payload.trips) ? payload.trips : [];
+            const allPageTrips = Array.isArray(payload.trips) ? payload.trips : [];
             const pagination = payload.pagination;
 
             if (!pagination) {
                 throw new Error('Pagination information was not provided.');
             }
 
-            if (!optionsInitialized && payload.filterOptions) {
-                populateSelectOptions(regionSelect, payload.filterOptions.regions, 'All Regions');
-                populateSelectOptions(seasonSelect, payload.filterOptions.seasons, 'Any Season');
-                optionsInitialized = true;
-            }
+            syncFilterOptions(allPageTrips);
+            const filteredTrips = allPageTrips.filter(matchesActiveFilters);
 
             currentPage = pagination.page;
-            renderTrips(trips);
+            renderTrips(filteredTrips);
 
             if (previousButton) {
                 previousButton.disabled = !pagination.hasPreviousPage;
@@ -160,9 +221,13 @@ const hookTripsAdmin = () => {
             }
 
             if (pageSummary) {
-                pageSummary.textContent = pagination.totalItems === 0
-                    ? 'No matching trips found.'
-                    : `Page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total trips)`;
+                if (pagination.totalItems === 0) {
+                    pageSummary.textContent = 'No matching trips found.';
+                } else if (hasActiveFilters()) {
+                    pageSummary.textContent = `Page ${pagination.page} of ${pagination.totalPages} (${filteredTrips.length} shown of ${pagination.totalItems} total trips)`;
+                } else {
+                    pageSummary.textContent = `Page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total trips)`;
+                }
             }
         } catch (error) {
             console.error('Error loading trips admin list:', error);

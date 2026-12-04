@@ -9,4 +9,21 @@ describe('GET /trips-admin', () => {
         expect(response.status).toBe(302);
         expect(response.headers.location).toBe('/login');
     });
+
+    test('returns 200 and renders page content for an authenticated admin', async () => {
+        const agent = request.agent(app);
+        const adminEmail = process.env.TEST_ADMIN_EMAIL || 'admin@example.com';
+        const adminPassword = process.env.TEST_ADMIN_PASSWORD || 'AdminPassword123!';
+
+        const loginResponse = await agent
+            .post('/login')
+            .send({ email: adminEmail, password: adminPassword });
+
+        expect([200, 302]).toContain(loginResponse.status);
+
+        const response = await agent.get('/trips-admin');
+
+        expect(response.status).toBe(200);
+        expect(response.text).toContain('Trips Admin');
+    });
 });
