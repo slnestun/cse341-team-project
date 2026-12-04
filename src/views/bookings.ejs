@@ -4,6 +4,9 @@
 	<h1>Bookings Admin</h1>
 	<p id="bookings-status" role="status">Loading bookings…</p>
 	<div id="bookings-list"></div>
+	<nav aria-label="Bookings pagination" class="mt-3">
+		<ul id="pagination-controls" class="pagination"></ul>
+	</nav>
 </section>
 
 <template id="booking-template">
@@ -16,47 +19,90 @@
 </template>
 
 <script>
-	const loadBookings = async () => {
+	// 1. holding the current page number in a variable to manage pagination state
+	let currentPage = 1;
+
+	const loadBookings = async (page = 1) => {
 		const status = document.querySelector("#bookings-status");
 		const list = document.querySelector("#bookings-list");
 		const template = document.querySelector("#booking-template");
+		const paginationControls = document.querySelector("#pagination-controls");
+
+		status.textContent = "Loading bookings…";
+		currentPage = page;
 
 		try {
-			const response = await fetch("/api/bookings");
+			// 2. Add query parameters for pagination to the API request
+			const response = await fetch(`/api/bookings?page=${page}&pageSize=10`);
 
 			if (!response.ok) {
 				throw new Error("Unable to load bookings.");
 			}
 
-			const { bookings } = await response.json();
+			// 3. receive the data and pagination info from the API
+			const { data, pagination } = await response.json();
 			const fragment = document.createDocumentFragment();
 
-			bookings.forEach((booking) => {
+			data.forEach((booking) => {
 				const card = template.content.cloneNode(true);
 
 				card.querySelector(".booking-id").textContent = booking.id;
-				card.querySelector(".booking-trip").textContent =
-					`Trip: ${booking.tripId}`;
-				card.querySelector(".booking-day").textContent =
-					`Day: ${booking.selectedDay}`;
+				card.querySelector(".booking-trip").textContent = `Trip: ${booking.tripId}`;
+				card.querySelector(".booking-day").textContent = `Day: ${booking.selectedDay}`;
 				card.querySelector(".booking-passengers").textContent =
-					`Passengers: ${booking.passengers.length}`;
+					`Passengers: ${booking.passengers ? booking.passengers.length : 0}`;
 
 				fragment.append(card);
 			});
 
 			list.replaceChildren(fragment);
-			status.textContent =
-				bookings.length === 0
-					? "No bookings yet."
-					: `${bookings.length} bookings loaded.`;
+			
+			// 4. Update the status message based on the number of bookings and pagination info
+			status.textContent = data.length === 0
+				? "No bookings yet."
+				: `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total bookings).`;
+
+			// 5. draw pagination controls based on the metadata
+			renderPagination(pagination);
+
 		} catch (error) {
 			console.error(error);
 			status.textContent = "Couldn’t load bookings. Please try again.";
+			paginationControls.innerHTML = ""; // clear pagination controls on error
 		}
 	};
 
-	loadBookings();
+	// show pagination controls based on the metadata from the API
+	const renderPagination = (pagination) => {
+		const paginationControls = document.querySelector("#pagination-controls");
+		paginationControls.innerHTML = "";
+
+		// if there's only one page, we don't need to show pagination controls
+		if (pagination.totalPages <= 1) return;
+
+		// Prev button
+		const prevLi = document.createElement("li");
+		prevLi.className = `page-item ${!pagination.hasPreviousPage ? 'disabled' : ''}`;
+		prevLi.innerHTML = `<a class="page-link" href="#" tabindex="-1">Previous</a>`;
+		prevLi.addEventListener("click", (e) => {
+			e.preventDefault();
+			if (pagination.hasPreviousPage) loadBookings(pagination.page - 1);
+		});
+		paginationControls.appendChild(prevLi);
+
+		//next button
+		const nextLi = document.createElement("li");
+		nextLi.className = `page-item ${!pagination.hasNextPage ? 'disabled' : ''}`;
+		nextLi.innerHTML = `<a class="page-link" href="#">Next</a>`;
+		nextLi.addEventListener("click", (e) => {
+			e.preventDefault();
+			if (pagination.hasNextPage) loadBookings(pagination.page + 1);
+		});
+		paginationControls.appendChild(nextLi);
+	};
+
+	// Iniciar en la página 1
+	loadBookings(1);
 </script>
 
 <%- include('partials/footer') %>

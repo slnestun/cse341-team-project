@@ -10,12 +10,52 @@ import { getAllTicketClasses } from "../models/ticket-classes.js";
 
 export async function getAllBookings(req, res) {
 	try {
-		const bookings = await findAllBookings();
+		const db = getDb();
+		const collection = db.collection("bookings");
 
-		return res.status(200).json({ bookings });
+		// 1. Pagination using query parameters
+		const page = req.query.page ? parseInt(req.query.page, 10) : 1;
+		const pageSize = req.query.pageSize ? parseInt(req.query.pageSize, 10) : 10;
+
+		if (isNaN(page) || page < 1 || isNaN(pageSize) || pageSize < 1 || pageSize > 50) {
+			return res.status(400).json({
+				error: "page must be an integer >= 1 and pageSize an integer between 1 and 50",
+			});
+		}
+
+		// 2. Sorting using query parameters 
+		const sortField = req.query.sort || "createdAt";
+		const order = String(req.query.order || "asc").toLowerCase();
+		const sortDirection = order === "desc" ? -1 : 1;
+
+		// 3. Query to mongoDB
+		const totalItems = await collection.countDocuments();
+		const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+		const skip = (page - 1) * pageSize;
+
+		const bookings = await collection
+			.find({})
+			.sort({ [sortField]: sortDirection })
+			.skip(skip)
+			.limit(pageSize)
+			.toArray();
+
+		// Answers
+		return res.status(200).json({
+			data: bookings,
+			pagination: {
+				page,
+				pageSize,
+				totalItems,
+				totalPages,
+				hasNextPage: page < totalPages,
+				hasPreviousPage: page > 1,
+			},
+			sort: { field: sortField, order },
+			filters: {},
+		});
 	} catch (error) {
 		console.error("Error fetching bookings:", error);
-
 		return res.status(500).json({
 			error: "Unable to load bookings.",
 		});
