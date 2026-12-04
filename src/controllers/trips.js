@@ -249,4 +249,4 @@ export async function getTripScheduleOptions(req, res) {
 	}
 }
 
-export { getAllTrips, getTripById, listTripsPage, tripDetailsPage };
+export { getAllTrips, getTripById, listTripsPage, tripsAdminPage, tripDetailsPage };
