@@ -63,6 +63,11 @@ beforeEach(async () => {
         ]
     });
 
+    // Remove pagination test users created by previous tests.
+    await User.deleteMany({
+        username: /^paginationuser\d{2}$/
+    });
+
     customer = await createTestUser(testAccounts[0]);
     anotherCustomer = await createTestUser(testAccounts[1]);
     admin = await createTestUser(testAccounts[2]);
@@ -134,6 +139,79 @@ describe('User API authentication', () => {
         response.body.users.forEach((user) => {
             expect(user).not.toHaveProperty('passwordHash');
         });
+    });
+
+    test('returns pagination metadata for the default page', async () => {
+        const response = await adminAgent.get('/api/users');
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(3);
+
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 10,
+            totalItems: 3,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPreviousPage: false,
+            sortBy: 'username',
+            sortOrder: 'asc'
+        });
+    });
+
+    test('returns the requested page with the correct pagination metadata', async () => {
+        await User.insertMany(
+            Array.from({ length: 10 }, (_, index) => ({
+                displayName: `Pagination User ${index}`,
+                username: `paginationuser${String(index).padStart(2, '0')}`,
+                email: `paginationuser${index}@example.com`,
+                passwordHash: 'test-hash',
+                role: customer.role
+            }))
+        );
+
+        const firstPage = await adminAgent.get('/api/users?page=1&limit=10');
+        const secondPage = await adminAgent.get('/api/users?page=2&limit=10');
+
+        expect(firstPage.status).toBe(200);
+        expect(secondPage.status).toBe(200);
+
+        expect(firstPage.body.users).toHaveLength(10);
+        expect(secondPage.body.users).toHaveLength(3);
+
+        expect(firstPage.body.pagination.hasNextPage).toBe(true);
+        expect(firstPage.body.pagination.hasPreviousPage).toBe(false);
+
+        expect(secondPage.body.pagination).toMatchObject({
+            currentPage: 2,
+            pageSize: 10,
+            totalItems: 13,
+            totalPages: 2,
+            hasNextPage: false,
+            hasPreviousPage: true
+        });
+
+        const allUsernames = [
+            ...firstPage.body.users,
+            ...secondPage.body.users
+        ].map((user) => user.username);
+
+        expect(allUsernames).toEqual(
+            [...allUsernames].sort((a, b) => a.localeCompare(b))
+        );
+    });
+
+    test.each([
+        ['page=0', 'page=0'],
+        ['page=two', 'page=two'],
+        ['limit=0', 'limit=0'],
+        ['limit=51', 'limit=51'],
+        ['limit=1.5', 'limit=1.5']
+    ])('rejects invalid pagination parameters: %s', async (_, query) => {
+        const response = await adminAgent.get(`/api/users?${query}`);
+
+        expect(response.status).toBe(400);
+        expect(response.body).toHaveProperty('error');
     });
 });
 

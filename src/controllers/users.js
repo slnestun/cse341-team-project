@@ -1,7 +1,7 @@
 
 import mongoose from 'mongoose';
 import {
-    getAllUsers as findAllUsers,
+    getPaginatedUsers as findPaginatedUsers,
     getUserById as findUserById,
     updateUser as updateUserRecord,
     deleteUser as deleteUserRecord
@@ -19,19 +19,100 @@ export async function getAllUsers(req, res) {
             role: req.user.role
         };
 
-        if (req.user.role === 'admin') {
-            const users = await findAllUsers();
+        // Read and validate pagination parameters.
+        const { page: pageParam, limit: limitParam, sortBy: sortByParam, sortOrder: sortOrderParam } = req.query;
 
-            return res.status(200).json({
-                users,
-                currentUser
+        const isValidPositiveInteger = (value) => {
+            return (
+                typeof value === 'string' &&
+                /^\d+$/.test(value) &&
+                Number.isSafeInteger(Number(value)) &&
+                Number(value) > 0
+            );
+        };
+
+        if (pageParam !== undefined && !isValidPositiveInteger(pageParam)) {
+            return res.status(400).json({
+                error: 'Page must be a positive integer'
             });
         }
 
+        if (limitParam !== undefined && !isValidPositiveInteger(limitParam)) {
+            return res.status(400).json({
+                error: 'Limit must be a positive integer'
+            });
+        }
+
+        const page = pageParam === undefined ? 1 : Number(pageParam);
+        const limit = limitParam === undefined ? 10 : Number(limitParam);
+
+        if (limit > 50) {
+            return res.status(400).json({
+                error: 'Limit cannot exceed 50'
+            });
+        }
+
+        const allowedSortFields = [
+            'username',
+            'displayName',
+            'email',
+            'createdAt'
+        ];
+
+        const sortBy = sortByParam === undefined ? 'username' : sortByParam;
+        const sortOrder = sortOrderParam === undefined ? 'asc' : sortOrderParam;
+
+        if (
+            typeof sortBy !== 'string' ||
+            !allowedSortFields.includes(sortBy)
+        ) {
+            return res.status(400).json({
+                error: `Sort field must be one of: ${allowedSortFields.join(', ')}`
+            });
+        }
+
+        if (
+            typeof sortOrder !== 'string' ||
+            !['asc', 'desc'].includes(sortOrder)
+        ) {
+            return res.status(400).json({
+                error: 'Sort order must be either asc or desc'
+            });
+        }
+
+        if (req.user.role === 'admin') {
+            const { users, totalItems } = await findPaginatedUsers({
+                page,
+                limit,
+                sortBy,
+                sortOrder
+            });
+
+            const totalPages = Math.ceil(totalItems / limit);
+
+            return res.status(200).json({
+                users,
+                currentUser,
+                pagination: {
+                    currentPage: page,
+                    pageSize: limit,
+                    totalItems,
+                    totalPages,
+                    hasNextPage: page < totalPages,
+                    hasPreviousPage: page > 1,
+                    sortBy,
+                    sortOrder
+                }
+            });
+        }
+
+        // Customers can only see their own account.
         const user = await findUserById(req.user.id);
 
         if (!user) {
-            return res.status(404).json({ error: 'User not found' });
+            return res.status(404).json({
+                error: 'User not found'
+            });
         }
 
         return res.status(200).json({
@@ -40,6 +121,7 @@ export async function getAllUsers(req, res) {
         });
     } catch (error) {
         console.error('Error fetching users:', error);
+
         return res.status(500).json({
             error: 'Failed to fetch users'
         });
@@ -74,6 +156,7 @@ export async function getUserById(req, res) {
         return res.status(200).json(user);
     } catch (error) {
         console.error('Error fetching user:', error);
+
         return res.status(500).json({
             error: 'Failed to fetch user'
         });
@@ -188,6 +271,7 @@ export async function updateUser(req, res) {
         }
 
         console.error('Error updating user:', error);
+
         return res.status(500).json({
             error: 'Failed to update user'
         });
