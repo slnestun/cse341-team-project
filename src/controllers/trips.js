@@ -136,6 +136,13 @@ const listTripsPage = (req, res) => {
 	});
 };
 
+// Render the Trips Admin page
+const tripsAdminPage = (req, res) => {
+    return res.render('trips/admin', {
+        title: 'Trips Admin'
+    });
+};
+
 // Render an individual Trip details page
 const tripDetailsPage = async (req, res) => {
 	try {
@@ -291,4 +298,4 @@ export async function getTripScheduleOptions(req, res) {
 	}
 }
 
-export { getAllTrips, getTripById, listTripsPage, tripDetailsPage };
+export { getAllTrips, getTripById, listTripsPage, tripsAdminPage, tripDetailsPage };
