@@ -1,3 +1,4 @@
+
 const openApiSpec = {
 	openapi: "3.0.3",
 	info: {
@@ -37,8 +38,175 @@ const openApiSpec = {
 			name: "Ticket Classes",
 			description: "Ticket class availability and pricing information",
 		},
+		{
+			name: "Users",
+			description: "User account management",
+		},
 	],
 	paths: {
+		"/api/users": {
+			get: {
+				tags: ["Users"],
+				summary: "Get user accounts",
+				description:
+					"Admins can view all user accounts. Customers can only view their own account. Requires authentication.",
+				responses: {
+					200: {
+						description: "User accounts retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										users: {
+											type: "array",
+											items: {
+												$ref: "#/components/schemas/UserProfile",
+											},
+										},
+										currentUser: {
+											type: "object",
+											properties: {
+												id: { type: "string" },
+												role: {
+													type: "string",
+													enum: ["admin", "customer"],
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+					401: {
+						description: "Authentication required.",
+					},
+					500: {
+						description: "Failed to fetch users.",
+					},
+				},
+			},
+		},
+		"/api/users/{id}": {
+			get: {
+				tags: ["Users"],
+				summary: "Get a user by ID",
+				description:
+					"Admins can view any account. Customers can only view their own account.",
+				parameters: [
+					{
+						name: "id",
+						in: "path",
+						required: true,
+						schema: { type: "string" },
+					},
+				],
+				responses: {
+					200: {
+						description: "User retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									$ref: "#/components/schemas/UserProfile",
+								},
+							},
+						},
+					},
+					400: { description: "Invalid user ID." },
+					401: { description: "Authentication required." },
+					403: { description: "Forbidden." },
+					404: { description: "User not found." },
+					500: { description: "Failed to fetch user." },
+				},
+			},
+			put: {
+				tags: ["Users"],
+				summary: "Update a user account",
+				description:
+					"Users can update their own account. Admins can update any account. Role and password hash cannot be changed through this endpoint.",
+				parameters: [
+					{
+						name: "id",
+						in: "path",
+						required: true,
+						schema: { type: "string" },
+					},
+				],
+				requestBody: {
+					required: true,
+					content: {
+						"application/json": {
+							schema: {
+								type: "object",
+								properties: {
+									displayName: { type: "string" },
+									username: { type: "string" },
+									email: {
+										type: "string",
+										format: "email",
+									},
+								},
+							},
+						},
+					},
+				},
+				responses: {
+					200: {
+						description: "User updated successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										message: {
+											type: "string",
+											example: "User updated successfully",
+										},
+										user: {
+											$ref: "#/components/schemas/UserProfile",
+										},
+									},
+									required: ["message", "user"],
+								},
+							},
+						},
+					},
+					400: { description: "Invalid update data." },
+					401: { description: "Authentication required." },
+					403: { description: "Forbidden." },
+					404: { description: "User not found." },
+					409: {
+						description: "Username or email already exists.",
+					},
+					500: { description: "Failed to update user." },
+				},
+			},
+			delete: {
+				tags: ["Users"],
+				summary: "Delete a user account",
+				description:
+					"Users can delete their own account. Admins can delete any account. Deleting your own account ends your session.",
+				parameters: [
+					{
+						name: "id",
+						in: "path",
+						required: true,
+						schema: { type: "string" },
+					},
+				],
+				responses: {
+					200: {
+						description: "User account deleted successfully.",
+					},
+					400: { description: "Invalid user ID." },
+					401: { description: "Authentication required." },
+					403: { description: "Forbidden." },
+					404: { description: "User not found." },
+					500: { description: "Failed to delete user." },
+				},
+			},
+		},
 		"/api/bookings": {
 			get: {
 				tags: ["Bookings"],
@@ -79,9 +247,8 @@ const openApiSpec = {
 		"/api/trips": {
 			get: {
 				tags: ["Trips"],
-				summary: "Get a paginated, filterable list of trips",
-				description:
-					"Returns scenic train trips in paginated result sets with optional region, season, and keyword search filters.",
+				summary: "Get a paginated list of trips",
+				description: "Returns scenic train trips in stable, paginated result sets.",
 				parameters: [
 					{
 						name: "page",
@@ -96,41 +263,12 @@ const openApiSpec = {
 					{
 						name: "limit",
 						in: "query",
-						description:
-							"Number of trips per page. Defaults to 10 and cannot exceed 100.",
+						description: "Number of trips per page. Defaults to 10 and cannot exceed 100.",
 						schema: {
 							type: "integer",
 							minimum: 1,
 							maximum: 100,
 							default: 10,
-						},
-					},
-					{
-						name: "region",
-						in: "query",
-						description: "Optional region filter matching available trip regions.",
-						schema: {
-							type: "string",
-							example: "central",
-						},
-					},
-					{
-						name: "season",
-						in: "query",
-						description: "Optional best-season filter matching available trip seasons.",
-						schema: {
-							type: "string",
-							example: "spring",
-						},
-					},
-					{
-						name: "search",
-						in: "query",
-						description:
-							"Optional case-insensitive keyword matched against trip name and description.",
-						schema: {
-							type: "string",
-							example: "alpine",
 						},
 					},
 				],
@@ -167,39 +305,17 @@ const openApiSpec = {
 												hasNextPage: { type: "boolean", example: true },
 											},
 										},
-										filters: {
-											type: "object",
-											properties: {
-												region: { type: "string", nullable: true, example: null },
-												season: { type: "string", nullable: true, example: null },
-												search: { type: "string", nullable: true, example: null },
-											},
-										},
-										filterOptions: {
-											type: "object",
-											properties: {
-												regions: {
-													type: "array",
-													items: { type: "string" },
-												},
-												seasons: {
-													type: "array",
-													items: { type: "string" },
-												},
-											},
-										},
 									},
 								},
 							},
 						},
 					},
 					400: {
-						description: "Invalid pagination or filter parameters.",
+						description: "Invalid pagination parameters.",
 						content: {
 							"application/json": {
 								example: {
-									message:
-										"page must be a positive integer and limit must be a positive integer no greater than 100.",
+									message: "page must be a positive integer and limit must be a positive integer no greater than 100.",
 								},
 							},
 						},
@@ -481,6 +597,24 @@ const openApiSpec = {
 	},
 	components: {
 		schemas: {
+			UserProfile: {
+				type: "object",
+				properties: {
+					_id: { type: "string" },
+					displayName: { type: "string" },
+					username: { type: "string" },
+					email: { type: "string", format: "email" },
+					role: {
+						type: "object",
+						properties: {
+							name: {
+								type: "string",
+								enum: ["admin", "customer"],
+							},
+						},
+					},
+				},
+			},
 			Booking: {
 				type: "object",
 				properties: {
