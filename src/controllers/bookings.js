@@ -10,7 +10,18 @@ import { getAllTicketClasses } from "../models/ticket-classes.js";
 
 export async function getAllBookings(req, res) {
 	try {
-		const bookings = await findAllBookings();
+		const currentUser = req.user || req.session?.user;
+
+		if (!currentUser) {
+			return res.status(401).json({
+				error: "Authentication required.",
+			});
+		}
+
+		const isAdmin = currentUser.role === "admin";
+		const filter = isAdmin ? {} : { passengerEmail: currentUser.email };
+
+		const bookings = await findAllBookings(filter);
 
 		return res.status(200).json({ bookings });
 	} catch (error) {
