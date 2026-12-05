@@ -60,3 +60,4 @@ describe("POST /trips/book", () => {
 		expect(booking.__v).toBe(0);
 	});
 });
+

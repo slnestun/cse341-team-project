@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { getAllBookings } from "../controllers/bookings.js";
+import {
+	getAllBookings,
+	updateBooking,
+	deleteBooking,
+} from "../controllers/bookings.js";
 import { getSchedulesForTripAndMonth } from "../controllers/schedules.js";
 import {
 	getAllTrips,
@@ -20,6 +24,7 @@ import {
 	updateUser,
 	deleteUser,
 } from "../controllers/users.js";
+
 import { requireApiLogin, requireApiRole } from "../middleware/auth.js";
 
 const router = Router();
@@ -48,8 +53,9 @@ router.get("/api/trains/:id", getTrainById);
 // Schedule routes
 router.get("/api/trips/:id/schedules", getSchedulesForTripAndMonth);
 
-// Booking routes
 router.get("/api/bookings", requireApiLogin, getAllBookings);
+router.put("/api/bookings/:id", requireApiLogin, updateBooking);
+router.delete("/api/bookings/:id", requireApiLogin, deleteBooking);
 
 // Ticket class routes
 router.get("/api/ticket-classes", (req, res) => {
