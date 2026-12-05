@@ -52,50 +52,116 @@ const openApiSpec = {
 		},
 	],
 	paths: {
-		"/api/users": {
-			get: {
-				tags: ["Users"],
-				summary: "Get user accounts",
-				description:
-					"Admins can view all user accounts. Customers can only view their own account. Requires authentication.",
-				responses: {
-					200: {
-						description: "User accounts retrieved successfully.",
-						content: {
-							"application/json": {
-								schema: {
-									type: "object",
-									properties: {
-										users: {
-											type: "array",
-											items: {
-												$ref: "#/components/schemas/UserProfile",
-											},
-										},
-										currentUser: {
-											type: "object",
-											properties: {
-												id: { type: "string" },
-												role: {
-													type: "string",
-													enum: ["admin", "customer"],
-												},
-											},
-										},
-									},
-								},
-							},
-						},
-					},
-					401: {
-						description: "Authentication required.",
-					},
-					500: {
-						description: "Failed to fetch users.",
-					},
-				},
-			},
-		},
+
+                "/api/users": {
+                        get: {
+                                tags: ["Users"],
+                                summary: "Get user accounts",
+                                description:
+                                        "Admins can view all user accounts using pagination and sorting. Customers can only view their own account. Requires authentication.",
+                                parameters: [
+                                        {
+                                                name: "page",
+                                                in: "query",
+                                                required: false,
+                                                description: "Page number. Defaults to 1.",
+                                                schema: {
+                                                        type: "integer",
+                                                        minimum: 1,
+                                                        default: 1
+                                                }
+                                        },
+                                        {
+                                                name: "limit",
+                                                in: "query",
+                                                required: false,
+                                                description: "Number of users per page. Defaults to 10 and cannot exceed 50.",
+                                                schema: {
+                                                        type: "integer",
+                                                        minimum: 1,
+                                                        maximum: 50,
+                                                        default: 10
+                                                }
+                                        },
+                                        {
+                                                name: "sortBy",
+                                                in: "query",
+                                                required: false,
+                                                description: "Field used to sort users.",
+                                                schema: {
+                                                        type: "string",
+                                                        enum: ["username", "displayName", "email", "createdAt"],
+                                                        default: "username"
+                                                }
+                                        },
+                                        {
+                                                name: "sortOrder",
+                                                in: "query",
+                                                required: false,
+                                                description: "Sort direction.",
+                                                schema: {
+                                                        type: "string",
+                                                        enum: ["asc", "desc"],
+                                                        default: "asc"
+                                                }
+                                        }
+                                ],
+                                responses: {
+                                        200: {
+                                                description: "User accounts retrieved successfully.",
+                                                content: {
+                                                        "application/json": {
+                                                                schema: {
+                                                                        type: "object",
+                                                                        properties: {
+                                                                                users: {
+                                                                                        type: "array",
+                                                                                        items: {
+                                                                                                $ref: "#/components/schemas/UserProfile"
+                                                                                        }
+                                                                                },
+                                                                                currentUser: {
+                                                                                        type: "object",
+                                                                                        properties: {
+                                                                                                id: { type: "string" },
+                                                                                                role: {
+                                                                                                        type: "string",
+                                                                                                        enum: ["admin", "customer"]
+                                                                                                }
+                                                                                        }
+                                                                                },
+                                                                                pagination: {
+                                                                                        type: "object",
+                                                                                        description: "Pagination metadata returned for admin requests.",
+                                                                                        properties: {
+                                                                                                currentPage: { type: "integer", example: 1 },
+                                                                                                pageSize: { type: "integer", example: 10 },
+                                                                                                totalItems: { type: "integer", example: 23 },
+                                                                                                totalPages: { type: "integer", example: 3 },
+                                                                                                hasNextPage: { type: "boolean", example: true },
+                                                                                                hasPreviousPage: { type: "boolean", example: false },
+                                                                                                sortBy: { type: "string", example: "username" },
+                                                                                                sortOrder: { type: "string", enum: ["asc", "desc"], example: "asc" }
+                                                                                        }
+                                                                                }
+                                                                        }
+                                                                }
+                                                        }
+                                                }
+                                        },
+                                        400: {
+                                                description: "Invalid pagination or sorting parameters."
+                                        },
+                                        401: {
+                                                description: "Authentication required."
+                                        },
+                                        500: {
+                                                description: "Failed to fetch users."
+                                        }
+                                }
+                        }
+                },
+
 		"/api/users/{id}": {
 			get: {
 				tags: ["Users"],
