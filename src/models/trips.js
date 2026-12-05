@@ -8,6 +8,11 @@ export async function getAllTrips() {
 	return trip.find({}).lean();
 }
 
+export async function createTrip(tripData) {
+	const createdTrip = await trip.create(tripData);
+	return createdTrip.toObject();
+}
+
 export async function updateTrip(id, changes) {
 	return trip
 		.findOneAndUpdate(
