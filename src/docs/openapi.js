@@ -1,4 +1,3 @@
-
 const openApiSpec = {
 	openapi: "3.0.3",
 	info: {
@@ -248,7 +247,8 @@ const openApiSpec = {
 			get: {
 				tags: ["Trips"],
 				summary: "Get a paginated list of trips",
-				description: "Returns scenic train trips in stable, paginated result sets.",
+				description:
+					"Returns scenic train trips in stable, paginated result sets.",
 				parameters: [
 					{
 						name: "page",
@@ -263,7 +263,8 @@ const openApiSpec = {
 					{
 						name: "limit",
 						in: "query",
-						description: "Number of trips per page. Defaults to 10 and cannot exceed 100.",
+						description:
+							"Number of trips per page. Defaults to 10 and cannot exceed 100.",
 						schema: {
 							type: "integer",
 							minimum: 1,
@@ -302,20 +303,24 @@ const openApiSpec = {
 												totalItems: { type: "integer", example: 24 },
 												totalPages: { type: "integer", example: 3 },
 												hasPreviousPage: { type: "boolean", example: false },
-												hasNextPage: { type: "boolean", example: true },
-											},
-										},
-									},
-								},
-							},
-						},
-					},
+												hasNextPage: {
+													type: "boolean",
+													example: true,
+												},
+											}, // pagination properties
+										}, // pagination
+									}, // response properties
+								}, // schema
+							}, // application/json
+						}, // content
+					}, // 200
 					400: {
 						description: "Invalid pagination parameters.",
 						content: {
 							"application/json": {
 								example: {
-									message: "page must be a positive integer and limit must be a positive integer no greater than 100.",
+									message:
+										"page must be a positive integer and limit must be a positive integer no greater than 100.",
 								},
 							},
 						},
@@ -418,8 +423,32 @@ const openApiSpec = {
 		"/api/trains": {
 			get: {
 				tags: ["Trains"],
-				summary: "Get all trains",
-				description: "Returns all available trains.",
+				summary: "Get a paginated list of trains",
+				description:
+					"Returns trains sorted by name ascending, then ID ascending. Out-of-range pages return an empty trains array.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						description: "Positive whole-number page number.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							default: 1,
+						},
+					},
+					{
+						name: "limit",
+						in: "query",
+						description: "Number of trains per page, up to 100.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							maximum: 100,
+							default: 10,
+						},
+					},
+				],
 				responses: {
 					200: {
 						description: "Trains retrieved successfully.",
@@ -427,6 +456,7 @@ const openApiSpec = {
 							"application/json": {
 								schema: {
 									type: "object",
+									required: ["trains", "pagination"],
 									properties: {
 										trains: {
 											type: "array",
@@ -434,7 +464,67 @@ const openApiSpec = {
 												$ref: "#/components/schemas/Train",
 											},
 										},
+										pagination: {
+											type: "object",
+											required: [
+												"page",
+												"limit",
+												"totalItems",
+												"totalPages",
+												"hasPreviousPage",
+												"hasNextPage",
+											],
+											properties: {
+												page: {
+													type: "integer",
+													minimum: 1,
+													example: 1,
+												},
+												limit: {
+													type: "integer",
+													minimum: 1,
+													maximum: 100,
+													example: 10,
+												},
+												totalItems: {
+													type: "integer",
+													minimum: 0,
+													example: 23,
+												},
+												totalPages: {
+													type: "integer",
+													minimum: 0,
+													example: 3,
+												},
+												hasPreviousPage: {
+													type: "boolean",
+													example: false,
+												},
+												hasNextPage: {
+													type: "boolean",
+													example: true,
+												},
+											},
+										},
 									},
+								},
+							},
+						},
+					},
+					400: {
+						description:
+							"Invalid pagination parameters, unsafe numeric values, or limit above 100.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									required: ["error"],
+									properties: {
+										error: { type: "string" },
+									},
+								},
+								example: {
+									error: "Page and limit must be positive whole numbers.",
 								},
 							},
 						},
@@ -551,7 +641,8 @@ const openApiSpec = {
 						name: "day",
 						in: "query",
 						required: false,
-						description: "Optional weekday used to filter ticket-class availability.",
+						description:
+							"Optional weekday used to filter ticket-class availability.",
 						schema: {
 							type: "string",
 							enum: [
