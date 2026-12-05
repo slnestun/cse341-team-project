@@ -60,4 +60,8 @@ router.get("/api/ticket-classes", (req, res) => {
 	return getAllTicketClasses(req, res);
 });
 
+// Stations API
+router.get("/api/stations", getAllStations);
+router.get("/api/stations/:id", getStationById);
+
 export default router;
