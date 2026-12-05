@@ -1,11 +1,25 @@
+
 document.addEventListener('DOMContentLoaded', () => {
     const usersContainer = document.getElementById('users-container');
     const loadingMessage = document.getElementById('users-loading');
     const messageContainer = document.getElementById('users-message');
 
+    const paginationContainer = document.getElementById('users-pagination');
+    const previousButton = document.getElementById('users-previous');
+    const nextButton = document.getElementById('users-next');
+    const pageInfo = document.getElementById('users-page-info');
+
+    const searchInput = document.getElementById('users-search');
+    const roleFilter = document.getElementById('users-role-filter');
+
     if (!usersContainer) return;
 
     let currentUser = null;
+    let currentPage = 1;
+    const pageSize = 10;
+    let pagination = null;
+    let searchTimeout = null;
+    let activeRequest = null;
 
     const showMessage = (message, type = 'info') => {
         if (!messageContainer) return;
@@ -29,15 +43,69 @@ document.addEventListener('DOMContentLoaded', () => {
         return data?.error || data?.message || fallback;
     };
 
+    const updatePaginationControls = () => {
+        if (!paginationContainer || !pagination) {
+            if (paginationContainer) {
+                paginationContainer.hidden = true;
+            }
+            return;
+        }
+
+        paginationContainer.hidden = pagination.totalItems === 0;
+
+        if (pageInfo) {
+            pageInfo.textContent =
+                `Page ${pagination.currentPage} of ${pagination.totalPages}`;
+        }
+
+        if (previousButton) {
+            previousButton.disabled = !pagination.hasPreviousPage;
+        }
+
+        if (nextButton) {
+            nextButton.disabled = !pagination.hasNextPage;
+        }
+    };
+
     const loadUsers = async () => {
+        if (activeRequest) {
+            activeRequest.abort();
+        }
+
+        const controller = new AbortController();
+        activeRequest = controller;
+
         if (loadingMessage) {
             loadingMessage.hidden = false;
         }
 
         usersContainer.replaceChildren();
 
+        if (paginationContainer) {
+            paginationContainer.hidden = true;
+        }
+
         try {
-            const response = await fetch('/api/users');
+            const query = new URLSearchParams({
+                page: String(currentPage),
+                limit: String(pageSize)
+            });
+
+            const search = searchInput?.value.trim() || '';
+            const role = roleFilter?.value || '';
+
+            if (search) {
+                query.set('search', search);
+            }
+
+            if (role) {
+                query.set('role', role);
+            }
+
+            const response = await fetch(`/api/users?${query}`, {
+                signal: controller.signal
+            });
+
             const data = await response.json();
 
             if (!response.ok) {
@@ -46,7 +114,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             }
 
+            // Ignore responses from requests that are no longer active.
+            if (activeRequest !== controller) return;
+
             currentUser = data.currentUser || null;
+            pagination = data.pagination || null;
+
+            // If deletion leaves the current page out of range,
+            // move back to the last available page.
+            if (
+                pagination &&
+                pagination.totalPages > 0 &&
+                currentPage > pagination.totalPages
+            ) {
+                currentPage = pagination.totalPages;
+                await loadUsers();
+                return;
+            }
 
             if (loadingMessage) {
                 loadingMessage.hidden = true;
@@ -54,17 +138,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!Array.isArray(data.users) || data.users.length === 0) {
                 showMessage('No user accounts found.');
+                updatePaginationControls();
                 return;
             }
 
             showMessage('');
             renderUsers(data.users);
+            updatePaginationControls();
         } catch (error) {
+            if (error.name === 'AbortError') return;
+
+            if (activeRequest !== controller) return;
+
             if (loadingMessage) {
                 loadingMessage.hidden = true;
             }
 
+            if (paginationContainer) {
+                paginationContainer.hidden = true;
+            }
+
             showMessage(error.message, 'error');
+        } finally {
+            if (activeRequest === controller) {
+                activeRequest = null;
+            }
         }
     };
 
@@ -195,6 +293,46 @@ document.addEventListener('DOMContentLoaded', () => {
             showMessage(error.message, 'error');
         }
     };
+
+    // Search users after a short delay.
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchTimeout);
+
+            searchTimeout = setTimeout(() => {
+                currentPage = 1;
+                loadUsers();
+            }, 300);
+        });
+    }
+
+    // Reload users immediately when the role changes.
+    if (roleFilter) {
+        roleFilter.addEventListener('change', () => {
+            currentPage = 1;
+            loadUsers();
+        });
+    }
+
+    // Previous page.
+    if (previousButton) {
+        previousButton.addEventListener('click', () => {
+            if (pagination?.hasPreviousPage) {
+                currentPage -= 1;
+                loadUsers();
+            }
+        });
+    }
+
+    // Next page.
+    if (nextButton) {
+        nextButton.addEventListener('click', () => {
+            if (pagination?.hasNextPage) {
+                currentPage += 1;
+                loadUsers();
+            }
+        });
+    }
 
     loadUsers();
 });
