@@ -1,4 +1,6 @@
 
+import { createLatestRequest } from './latest-request.js';
+
 const hookTripsCatalog = async () => {
     const listEl = document.getElementById('trips-list');
     const templateEl = document.getElementById('trip-card-template');
@@ -8,12 +10,48 @@ const hookTripsCatalog = async () => {
     const previousButton = document.getElementById('trips-previous');
     const nextButton = document.getElementById('trips-next');
     const pageSummary = document.getElementById('trips-page-summary');
+    const filtersForm = document.getElementById('trip-filters');
+    const searchInput = document.getElementById('trip-search');
+    const regionFilter = document.getElementById('region-filter');
+    const seasonFilter = document.getElementById('season-filter');
 
     if (!listEl || !templateEl) {
         return;
     };
 
     let currentPage = 1;
+    let searchTimer;
+    const latestRequest = createLatestRequest();
+
+    const populateFilter = (select, options, allLabel) => {
+        if (!select || !Array.isArray(options)) {
+            return;
+        }
+
+        const selectedValue = select.value;
+        const fragment = document.createDocumentFragment();
+        const allOption = document.createElement('option');
+
+        allOption.value = '';
+        allOption.textContent = allLabel;
+        fragment.appendChild(allOption);
+
+        options.forEach((option) => {
+            const optionEl = document.createElement('option');
+            optionEl.value = option;
+            optionEl.textContent = option;
+            fragment.appendChild(optionEl);
+        });
+
+        select.replaceChildren(fragment);
+        select.value = options.includes(selectedValue) ? selectedValue : '';
+    };
+
+    const getFilters = () => ({
+        region: regionFilter?.value || '',
+        season: seasonFilter?.value || '',
+        search: searchInput?.value.trim() || ''
+    });
 
     const renderTrips = (trips) => {
         const fragment = document.createDocumentFragment();
@@ -59,6 +97,8 @@ const hookTripsCatalog = async () => {
     };
 
     const loadTrips = async (page) => {
+        const request = latestRequest.begin();
+
         if (loadingEl) {
             loadingEl.hidden = false;
             loadingEl.textContent = 'Loading trips...';
@@ -69,7 +109,21 @@ const hookTripsCatalog = async () => {
         }
 
         try {
-            const response = await fetch(`/api/trips?page=${page}&limit=10`);
+            const parameters = new URLSearchParams({
+                page: String(page),
+                limit: '10'
+            });
+            const filters = getFilters();
+
+            Object.entries(filters).forEach(([key, value]) => {
+                if (value) {
+                    parameters.set(key, value);
+                }
+            });
+
+            const response = await fetch(`/api/trips?${parameters}`, {
+                signal: request.signal
+            });
 
             if (!response.ok) {
                 throw new Error(`Failed to load trips (${response.status})`);
@@ -83,8 +137,14 @@ const hookTripsCatalog = async () => {
                 throw new Error('Pagination information was not provided.');
             }
 
+            if (!request.isCurrent()) {
+                return;
+            }
+
             currentPage = pagination.page;
             renderTrips(trips);
+            populateFilter(regionFilter, payload.filterOptions?.regions, 'All Regions');
+            populateFilter(seasonFilter, payload.filterOptions?.seasons, 'Any Season');
 
             if (previousButton) {
                 previousButton.disabled = !pagination.hasPreviousPage;
@@ -96,18 +156,22 @@ const hookTripsCatalog = async () => {
 
             if (pageSummary) {
                 pageSummary.textContent = pagination.totalItems === 0
-                    ? 'No trips available.'
+                    ? 'No matching trips found.'
                     : `Page ${pagination.page} of ${pagination.totalPages}`;
             }
 
         } catch (error) {
+            if (error.name === 'AbortError' || !request.isCurrent()) {
+                return;
+            }
+
             console.error('Error loading trips:', error);
 
             if (errorEl) {
                 errorEl.hidden = false;
             }
         } finally {
-            if (loadingEl) {
+            if (loadingEl && request.isCurrent()) {
                 loadingEl.hidden = true;
             }
         }
@@ -119,6 +183,24 @@ const hookTripsCatalog = async () => {
 
     nextButton?.addEventListener('click', () => {
         loadTrips(currentPage + 1);
+    });
+
+    filtersForm?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        loadTrips(1);
+    });
+
+    regionFilter?.addEventListener('change', () => {
+        loadTrips(1);
+    });
+
+    seasonFilter?.addEventListener('change', () => {
+        loadTrips(1);
+    });
+
+    searchInput?.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadTrips(1), 300);
     });
 
     loadTrips(currentPage);
