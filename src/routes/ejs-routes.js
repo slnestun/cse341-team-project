@@ -1,14 +1,12 @@
-import { Router } from 'express';
+
+import { Router } from "express";
+import { homePage, aboutPage, testErrorPage } from "./index.js";
+import { trainsPage } from "./trains.js";
 import {
-    homePage,
-    aboutPage,
-    testErrorPage
-} from './index.js';
-import { trainsPage } from './trains.js';
-import {
-    listTripsPage,
-    tripDetailsPage
-} from '../controllers/trips.js';
+	listTripsPage,
+	tripDetailsPage,
+	tripsAdminPage,
+} from "../controllers/trips.js";
 import {
     bookingsAdminPage,
     bookingPage,
@@ -56,5 +54,11 @@ router.get('/trips/confirmation/:confirmationId', confirmationPage);
 
 // Error testing route
 router.get('/500', testErrorPage);
+
+router.get("/trips-admin", requirePageRole("admin"), (req, res) => {
+	return res.render("trips/admin", {
+		title: "Trips Admin",
+	});
+});
 
 export default router;
