@@ -96,12 +96,97 @@ describe('GET /api/trips', () => {
         });
     });
 
+    test('filters trips by region and returns the selected filters', async () => {
+        const response = await request(app).get('/api/trips?region=Central');
+
+        expect(response.status).toBe(200);
+        expect(response.body.filters).toEqual({
+            region: 'central',
+            season: null,
+            search: null
+        });
+        expect(response.body.trips).toHaveLength(2);
+        expect(response.body.trips).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ region: 'central' })
+            ])
+        );
+        expect(response.body.filterOptions.regions).toEqual(
+            expect.arrayContaining(['central', 'hokkaido', 'kansai', 'northern'])
+        );
+    });
+
+    test('combines region, season, and keyword filters', async () => {
+        const response = await request(app).get(
+            '/api/trips?region=kansai&season=autumn&search=historic'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.filters).toEqual({
+            region: 'kansai',
+            season: 'autumn',
+            search: 'historic'
+        });
+        expect(response.body.trips).toHaveLength(1);
+        expect(response.body.trips[0]).toMatchObject({
+            id: 'romantic-gorge',
+            region: 'kansai',
+            bestSeason: 'autumn'
+        });
+    });
+
+    test('searches trip names and descriptions without case sensitivity', async () => {
+        const response = await request(app).get('/api/trips?search=COAST');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(1);
+        expect(response.body.trips[0]).toMatchObject({
+            id: 'coastal-breeze'
+        });
+    });
+
+    test('keeps pagination metadata when filtering trips', async () => {
+        const extraTrips = Array.from({ length: 9 }, (_, index) => ({
+            id: `central-filter-trip-${index + 1}`,
+            name: `Central Filter Trip ${index + 1}`,
+            description: 'A central trip added to test filtered pagination.',
+            region: 'central',
+            startStation: 'Station A',
+            endStation: 'Station B',
+            duration: '2 hours',
+            distance: 100,
+            highlights: [],
+            bestSeason: 'spring',
+            operatingMonths: [3, 4, 5]
+        }));
+
+        await Trip.insertMany(extraTrips);
+
+        const response = await request(app).get(
+            '/api/trips?region=central&page=2&limit=10'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(1);
+        expect(response.body.pagination).toEqual({
+            page: 2,
+            limit: 10,
+            totalItems: 11,
+            totalPages: 2,
+            hasPreviousPage: true,
+            hasNextPage: false
+        });
+    });
+
     test.each([
         'page=0',
         'page=two',
         'limit=0',
         'limit=101',
-        'limit=1.5'
+        'limit=1.5',
+        'region=unknown',
+        'season=rainy',
+        'search='
     ])('rejects invalid pagination parameters: %s', async (query) => {
         const response = await request(app).get(`/api/trips?${query}`);
 

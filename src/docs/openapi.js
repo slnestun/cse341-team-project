@@ -429,7 +429,7 @@ const openApiSpec = {
 			get: {
 				tags: ["Trips"],
 				summary: "Get a paginated list of trips",
-				description: "Returns scenic train trips in stable, paginated result sets.",
+				description: "Returns scenic train trips in stable, paginated result sets. Results can be filtered by region, season, and a keyword found in the trip name or description.",
 				parameters: [
 					{
 						name: "page",
@@ -451,6 +451,24 @@ const openApiSpec = {
 							maximum: 100,
 							default: 10,
 						},
+					},
+					{
+						name: "region",
+						in: "query",
+						description: "Optional trip region, such as central or kansai.",
+						schema: { type: "string" },
+					},
+					{
+						name: "season",
+						in: "query",
+						description: "Optional best season, such as spring or autumn.",
+						schema: { type: "string" },
+					},
+					{
+						name: "search",
+						in: "query",
+						description: "Optional case-insensitive keyword matched against trip names and descriptions.",
+						schema: { type: "string" },
 					},
 				],
 				responses: {
@@ -486,13 +504,28 @@ const openApiSpec = {
 												hasNextPage: { type: "boolean", example: true },
 											},
 										},
+										filters: {
+											type: "object",
+											properties: {
+												region: { type: "string", nullable: true, example: "central" },
+												season: { type: "string", nullable: true, example: "spring" },
+												search: { type: "string", nullable: true, example: "scenic" },
+											},
+										},
+										filterOptions: {
+											type: "object",
+											properties: {
+												regions: { type: "array", items: { type: "string" } },
+												seasons: { type: "array", items: { type: "string" } },
+											},
+										},
 									},
 								},
 							},
 						},
 					},
 					400: {
-						description: "Invalid pagination parameters.",
+						description: "Invalid pagination or filter parameters.",
 						content: {
 							"application/json": {
 								example: {
