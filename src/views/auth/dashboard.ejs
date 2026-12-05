@@ -1,0 +1,87 @@
+<%- include('../partials/header') %>
+
+    <section class="user-dashboard">
+        <h1>Welcome, <%= user.displayName %>!</h1>
+
+        <nav aria-label="Dashboard links">
+            <ul>
+                <li><a href="/trips">Browse Trips</a></li>
+                <% if (user.role==='admin' ) { %>
+                    <li><a href="/bookings-admin">Booking Admin</a></li>
+                    <li><a href="/users-admin">User Admin</a></li>
+                    <% } %>
+            </ul>
+        </nav>
+
+        <section aria-labelledby="user-bookings-heading">
+            <h2 id="user-bookings-heading">Your Bookings</h2>
+            <p id="bookings-status" role="status">Loading your bookings…</p>
+            <div id="user-bookings-list"></div>
+        </section>
+    </section>
+
+    <template id="user-booking-template">
+        <article>
+            <h3 class="booking-id"></h3>
+            <p class="booking-trip"></p>
+            <p class="booking-day"></p>
+            <p class="booking-passengers"></p>
+        </article>
+    </template>
+
+    <script>
+        const loadUserBookings = async () => {
+            const status = document.querySelector("#bookings-status");
+            const list = document.querySelector("#user-bookings-list");
+            const template = document.querySelector("#user-booking-template");
+
+            try {
+                const response = await fetch("/api/bookings");
+
+                if (response.status === 401 || response.status === 403) {
+                    status.textContent = "Please sign in to view your bookings.";
+                    return;
+                }
+
+                if (response.status === 404) {
+                    status.textContent = "Bookings are not available yet.";
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error("Unable to load bookings.");
+                }
+
+                const { bookings = [] } = await response.json();
+                const fragment = document.createDocumentFragment();
+
+                bookings.forEach((booking) => {
+                    const card = template.content.cloneNode(true);
+                    const passengerCount = Array.isArray(booking.passengers)
+                        ? booking.passengers.length
+                        : 0;
+
+                    card.querySelector(".booking-id").textContent = booking.id;
+                    card.querySelector(".booking-trip").textContent = `Trip: ${booking.tripId}`;
+                    card.querySelector(".booking-day").textContent = `Day: ${booking.selectedDay}`;
+                    card.querySelector(".booking-passengers").textContent =
+                        `Passengers: ${passengerCount}`;
+
+                    fragment.append(card);
+                });
+
+                list.replaceChildren(fragment);
+                status.textContent =
+                    bookings.length === 0
+                        ? "No bookings found for your account."
+                        : `${bookings.length} booking(s) found.`;
+            } catch (error) {
+                console.error(error);
+                status.textContent = "Couldn’t load bookings. Please try again.";
+            }
+        };
+
+        loadUserBookings();
+    </script>
+
+    <%- include('../partials/footer') %>

@@ -1,17 +1,32 @@
-//src/models/bookings.js.
+// src/models/bookings.js
 import booking from "./schemas/bookings.js";
 import mongoose from "mongoose";
+
+function escapeRegex(value = "") {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 export async function getBookingById(id) {
 	return booking.findOne({ id }).lean();
 }
 
-export async function getAllBookings() {
-	return booking.find({}).lean();
+export async function getAllBookings(filter = {}) {
+	const mongoFilter = {};
+
+	if (filter.passengerEmail) {
+		const normalizedEmail = String(filter.passengerEmail).trim();
+		mongoFilter["passengers.email"] = {
+			$regex: new RegExp(`^${escapeRegex(normalizedEmail)}$`, "i"),
+		};
+	}
+
+	return booking.find(mongoFilter).lean();
 }
 
 export async function getBookingByPassengerEmail(email, userId) {
-	const normalizedEmail = String(email || "").trim().toLowerCase();
+	const normalizedEmail = String(email || "")
+		.trim()
+		.toLowerCase();
 	const conditions = [];
 
 	if (normalizedEmail) {
@@ -31,7 +46,6 @@ export async function getBookingByPassengerEmail(email, userId) {
 		.lean()
 		.collation({ locale: "en", strength: 2 });
 }
-
 
 export const createBooking = async (bookingData) => {
 	const newBooking = await booking.create(bookingData);

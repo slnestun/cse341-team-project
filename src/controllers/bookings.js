@@ -25,25 +25,34 @@ const canAccessBooking = (user, booking) => {
 		return true;
 	}
 
-	const userEmail = String(user.email || "").trim().toLowerCase();
+	const userEmail = String(user.email || "")
+		.trim()
+		.toLowerCase();
 	if (!userEmail) return false;
 
 	return (booking.passengers || []).some(
 		(passenger) =>
-			String(passenger.email || "").trim().toLowerCase() === userEmail,
+			String(passenger.email || "")
+				.trim()
+				.toLowerCase() === userEmail,
 	);
 };
 
-
 export async function getAllBookings(req, res) {
 	try {
-		const bookings = isAdmin(req.user)
-			? await findAllBookings()
-			: await getBookingByPassengerEmail(req.user?.email, req.user?.id);
+		const currentUser = req.user || req.session?.user;
 
+		if (!currentUser) {
+			return res.status(401).json({
+				error: "Authentication required.",
+			});
+		}
+
+		const bookings = isAdmin(currentUser)
+			? await findAllBookings()
+			: await getBookingByPassengerEmail(currentUser.email, currentUser.id);
 		return res.status(200).json({ bookings });
-	} 
-	catch (error) {
+	} catch (error) {
 		console.error("Error fetching bookings:", error);
 
 		return res.status(500).json({
@@ -158,7 +167,6 @@ export async function deleteBooking(req, res) {
 		return res.status(500).json({ error: "Unable to delete booking." });
 	}
 }
-
 
 const bookingPage = async (req, res) => {
 	const { scheduleId } = req.params;

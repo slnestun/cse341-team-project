@@ -21,17 +21,19 @@ import {
 	logout,
 	register,
 	registerPage,
+	userDashboardPage,
 } from "../controllers/auth.js";
 
 const router = Router();
 
+// EJS routes
 router.get("/", homePage);
 router.get("/about", aboutPage);
 router.get("/trains", trainsPage);
 
+// Trip-related routes
 router.get("/trips", listTripsPage);
 router.get("/trips/:tripId", tripDetailsPage);
-router.get("/trips-admin", requirePageRole("admin"), tripsAdminPage);
 
 router.get("/register", registerPage);
 router.post("/register", register);
@@ -41,6 +43,8 @@ router.post("/logout", logout);
 
 router.get("/admin", requirePageRole("admin"), adminDashboardPage);
 
+router.get("/dashboard", requirePageLogin, userDashboardPage);
+
 router.get("/users-admin", requirePageLogin, usersAdminPage);
 
 router.get("/bookings-admin", requirePageRole("admin"), bookingsAdminPage);
@@ -48,6 +52,7 @@ router.get("/trips/booking/:scheduleId", bookingPage);
 router.post("/trips/book", processBookingRequest);
 router.get("/trips/confirmation/:confirmationId", confirmationPage);
 
+// Error testing route
 router.get("/500", testErrorPage);
 
 router.get("/trips-admin", requirePageRole("admin"), (req, res) => {

@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { 
-        getAllBookings, 
-        updateBooking,
-        deleteBooking, } 
-from "../controllers/bookings.js";
+import {
+	getAllBookings,
+	updateBooking,
+	deleteBooking,
+} from "../controllers/bookings.js";
 import { getSchedulesForTripAndMonth } from "../controllers/schedules.js";
 import {
 	getAllTrips,
