@@ -52,154 +52,162 @@ const openApiSpec = {
 		},
 	],
 	paths: {
-
-                                "/api/users": {
-                        get: {
-                                tags: ["Users"],
-                                summary: "Get user accounts",
-                                description:
-                                        "Admins can view all user accounts using pagination, sorting, role filtering, and keyword searching. Search is case-insensitive across display name, username, and email. Customers can only view their own account. Requires authentication.",
-                                parameters: [
-                                        {
-                                                name: "page",
-                                                in: "query",
-                                                required: false,
-                                                description: "Page number. Defaults to 1.",
-                                                schema: {
-                                                        type: "integer",
-                                                        minimum: 1,
-                                                        default: 1
-                                                }
-                                        },
-                                        {
-                                                name: "limit",
-                                                in: "query",
-                                                required: false,
-                                                description: "Number of users per page. Defaults to 10 and cannot exceed 50.",
-                                                schema: {
-                                                        type: "integer",
-                                                        minimum: 1,
-                                                        maximum: 50,
-                                                        default: 10
-                                                }
-                                        },
-                                        {
-                                                name: "sortBy",
-                                                in: "query",
-                                                required: false,
-                                                description: "Field used to sort users.",
-                                                schema: {
-                                                        type: "string",
-                                                        enum: ["username", "displayName", "email", "createdAt"],
-                                                        default: "username"
-                                                }
-                                        },
-                                        {
-                                                name: "sortOrder",
-                                                in: "query",
-                                                required: false,
-                                                description: "Sort direction.",
-                                                schema: {
-                                                        type: "string",
-                                                        enum: ["asc", "desc"],
-                                                        default: "asc"
-                                                }
-                                        },
-                                        {
-                                                name: "role",
-                                                in: "query",
-                                                required: false,
-                                                description: "Filter users by account role.",
-                                                schema: {
-                                                        type: "string",
-                                                        enum: ["customer", "admin"],
-                                                        example: "customer"
-                                                }
-                                        },
-                                        {
-                                                name: "search",
-                                                in: "query",
-                                                required: false,
-                                                description: "Case-insensitive keyword search across display name, username, and email. Maximum 100 characters.",
-                                                schema: {
-                                                        type: "string",
-                                                        maxLength: 100,
-                                                        example: "Samuel"
-                                                }
-                                        }
-                                ],
-                                responses: {
-                                        200: {
-                                                description: "User accounts retrieved successfully.",
-                                                content: {
-                                                        "application/json": {
-                                                                schema: {
-                                                                        type: "object",
-                                                                        properties: {
-                                                                                users: {
-                                                                                        type: "array",
-                                                                                        items: {
-                                                                                                $ref: "#/components/schemas/UserProfile"
-                                                                                        }
-                                                                                },
-                                                                                currentUser: {
-                                                                                        type: "object",
-                                                                                        properties: {
-                                                                                                id: { type: "string" },
-                                                                                                role: {
-                                                                                                        type: "string",
-                                                                                                        enum: ["admin", "customer"]
-                                                                                                }
-                                                                                        }
-                                                                                },
-                                                                                pagination: {
-                                                                                        type: "object",
-                                                                                        description: "Pagination and filter metadata returned for admin requests.",
-                                                                                        properties: {
-                                                                                                currentPage: { type: "integer", example: 1 },
-                                                                                                pageSize: { type: "integer", example: 10 },
-                                                                                                totalItems: { type: "integer", example: 23 },
-                                                                                                totalPages: { type: "integer", example: 3 },
-                                                                                                hasNextPage: { type: "boolean", example: true },
-                                                                                                hasPreviousPage: { type: "boolean", example: false },
-                                                                                                sortBy: { type: "string", example: "username" },
-                                                                                                sortOrder: { type: "string", enum: ["asc", "desc"], example: "asc" },
-                                                                                                filters: {
-                                                                                                        type: "object",
-                                                                                                        description: "Active role and keyword search filters.",
-                                                                                                        properties: {
-                                                                                                                role: {
-                                                                                                                        type: "string",
-                                                                                                                        nullable: true,
-                                                                                                                        enum: ["customer", "admin"],
-                                                                                                                        example: "customer"
-                                                                                                                },
-                                                                                                                search: {
-                                                                                                                        type: "string",
-                                                                                                                        nullable: true,
-                                                                                                                        example: "Samuel"
-                                                                                                                }
-                                                                                                        }
-                                                                                                }
-                                                                                        }
-                                                                                }
-                                                                        }
-                                                                }
-                                                        }
-                                                }
-                                        },
-                                        400: {
-                                                description: "Invalid pagination, sorting, role filter, or search parameters."
-                                        },
-                                        401: {
-                                                description: "Authentication required."
-                                        },
-                                        500: {
-                                                description: "Failed to fetch users."
-                                        }
-                                }
-                        }
-                },
+		"/api/users": {
+			get: {
+				tags: ["Users"],
+				summary: "Get user accounts",
+				description:
+					"Admins can view all user accounts using pagination, sorting, role filtering, and keyword searching. Search is case-insensitive across display name, username, and email. Customers can only view their own account. Requires authentication.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						required: false,
+						description: "Page number. Defaults to 1.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							default: 1,
+						},
+					},
+					{
+						name: "limit",
+						in: "query",
+						required: false,
+						description:
+							"Number of users per page. Defaults to 10 and cannot exceed 50.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							maximum: 50,
+							default: 10,
+						},
+					},
+					{
+						name: "sortBy",
+						in: "query",
+						required: false,
+						description: "Field used to sort users.",
+						schema: {
+							type: "string",
+							enum: ["username", "displayName", "email", "createdAt"],
+							default: "username",
+						},
+					},
+					{
+						name: "sortOrder",
+						in: "query",
+						required: false,
+						description: "Sort direction.",
+						schema: {
+							type: "string",
+							enum: ["asc", "desc"],
+							default: "asc",
+						},
+					},
+					{
+						name: "role",
+						in: "query",
+						required: false,
+						description: "Filter users by account role.",
+						schema: {
+							type: "string",
+							enum: ["customer", "admin"],
+							example: "customer",
+						},
+					},
+					{
+						name: "search",
+						in: "query",
+						required: false,
+						description:
+							"Case-insensitive keyword search across display name, username, and email. Maximum 100 characters.",
+						schema: {
+							type: "string",
+							maxLength: 100,
+							example: "Samuel",
+						},
+					},
+				],
+				responses: {
+					200: {
+						description: "User accounts retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										users: {
+											type: "array",
+											items: {
+												$ref: "#/components/schemas/UserProfile",
+											},
+										},
+										currentUser: {
+											type: "object",
+											properties: {
+												id: { type: "string" },
+												role: {
+													type: "string",
+													enum: ["admin", "customer"],
+												},
+											},
+										},
+										pagination: {
+											type: "object",
+											description:
+												"Pagination and filter metadata returned for admin requests.",
+											properties: {
+												currentPage: { type: "integer", example: 1 },
+												pageSize: { type: "integer", example: 10 },
+												totalItems: { type: "integer", example: 23 },
+												totalPages: { type: "integer", example: 3 },
+												hasNextPage: { type: "boolean", example: true },
+												hasPreviousPage: { type: "boolean", example: false },
+												sortBy: { type: "string", example: "username" },
+												sortOrder: {
+													type: "string",
+													enum: ["asc", "desc"],
+													example: "asc",
+												},
+												filters: {
+													type: "object",
+													description:
+														"Active role and keyword search filters.",
+													properties: {
+														role: {
+															type: "string",
+															nullable: true,
+															enum: ["customer", "admin"],
+															example: "customer",
+														},
+														search: {
+															type: "string",
+															nullable: true,
+															example: "Samuel",
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+					400: {
+						description:
+							"Invalid pagination, sorting, role filter, or search parameters.",
+					},
+					401: {
+						description: "Authentication required.",
+					},
+					500: {
+						description: "Failed to fetch users.",
+					},
+				},
+			},
+		},
 
 		"/api/users/{id}": {
 			get: {
@@ -442,7 +450,8 @@ const openApiSpec = {
 						},
 					},
 					403: {
-						description: "User does not have permission to update this booking.",
+						description:
+							"User does not have permission to update this booking.",
 						content: {
 							"application/json": {
 								example: {
@@ -498,7 +507,8 @@ const openApiSpec = {
 						},
 					},
 					403: {
-						description: "User does not have permission to delete this booking.",
+						description:
+							"User does not have permission to delete this booking.",
 						content: {
 							"application/json": {
 								example: {
@@ -534,7 +544,8 @@ const openApiSpec = {
 			get: {
 				tags: ["Trips"],
 				summary: "Get a paginated list of trips",
-				description: "Returns scenic train trips in stable, paginated result sets. Results can be filtered by region, season, and a keyword found in the trip name or description.",
+				description:
+					"Returns scenic train trips in stable, paginated result sets. Results can be filtered by region, season, and a keyword found in the trip name or description.",
 				parameters: [
 					{
 						name: "page",
@@ -549,7 +560,8 @@ const openApiSpec = {
 					{
 						name: "limit",
 						in: "query",
-						description: "Number of trips per page. Defaults to 10 and cannot exceed 100.",
+						description:
+							"Number of trips per page. Defaults to 10 and cannot exceed 100.",
 						schema: {
 							type: "integer",
 							minimum: 1,
@@ -572,7 +584,8 @@ const openApiSpec = {
 					{
 						name: "search",
 						in: "query",
-						description: "Optional case-insensitive keyword matched against trip names and descriptions.",
+						description:
+							"Optional case-insensitive keyword matched against trip names and descriptions.",
 						schema: { type: "string" },
 					},
 				],
@@ -612,9 +625,21 @@ const openApiSpec = {
 										filters: {
 											type: "object",
 											properties: {
-												region: { type: "string", nullable: true, example: "central" },
-												season: { type: "string", nullable: true, example: "spring" },
-												search: { type: "string", nullable: true, example: "scenic" },
+												region: {
+													type: "string",
+													nullable: true,
+													example: "central",
+												},
+												season: {
+													type: "string",
+													nullable: true,
+													example: "spring",
+												},
+												search: {
+													type: "string",
+													nullable: true,
+													example: "scenic",
+												},
 											},
 										},
 										filterOptions: {
@@ -634,7 +659,8 @@ const openApiSpec = {
 						content: {
 							"application/json": {
 								example: {
-									message: "page must be a positive integer and limit must be a positive integer no greater than 100.",
+									message:
+										"page must be a positive integer and limit must be a positive integer no greater than 100.",
 								},
 							},
 						},
@@ -737,8 +763,32 @@ const openApiSpec = {
 		"/api/trains": {
 			get: {
 				tags: ["Trains"],
-				summary: "Get all trains",
-				description: "Returns all available trains.",
+				summary: "Get a paginated list of trains",
+				description:
+					"Returns trains sorted by name ascending, then ID ascending. Out-of-range pages return an empty trains array.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						description: "Positive whole-number page number.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							default: 1,
+						},
+					},
+					{
+						name: "limit",
+						in: "query",
+						description: "Number of trains per page, up to 100.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							maximum: 100,
+							default: 10,
+						},
+					},
+				],
 				responses: {
 					200: {
 						description: "Trains retrieved successfully.",
@@ -746,6 +796,7 @@ const openApiSpec = {
 							"application/json": {
 								schema: {
 									type: "object",
+									required: ["trains", "pagination"],
 									properties: {
 										trains: {
 											type: "array",
@@ -753,7 +804,67 @@ const openApiSpec = {
 												$ref: "#/components/schemas/Train",
 											},
 										},
+										pagination: {
+											type: "object",
+											required: [
+												"page",
+												"limit",
+												"totalItems",
+												"totalPages",
+												"hasPreviousPage",
+												"hasNextPage",
+											],
+											properties: {
+												page: {
+													type: "integer",
+													minimum: 1,
+													example: 1,
+												},
+												limit: {
+													type: "integer",
+													minimum: 1,
+													maximum: 100,
+													example: 10,
+												},
+												totalItems: {
+													type: "integer",
+													minimum: 0,
+													example: 23,
+												},
+												totalPages: {
+													type: "integer",
+													minimum: 0,
+													example: 3,
+												},
+												hasPreviousPage: {
+													type: "boolean",
+													example: false,
+												},
+												hasNextPage: {
+													type: "boolean",
+													example: true,
+												},
+											},
+										},
 									},
+								},
+							},
+						},
+					},
+					400: {
+						description:
+							"Invalid pagination parameters, unsafe numeric values, or limit above 100.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									required: ["error"],
+									properties: {
+										error: { type: "string" },
+									},
+								},
+								example: {
+									error: "Page and limit must be positive whole numbers.",
 								},
 							},
 						},
@@ -870,7 +981,8 @@ const openApiSpec = {
 						name: "day",
 						in: "query",
 						required: false,
-						description: "Optional weekday used to filter ticket-class availability.",
+						description:
+							"Optional weekday used to filter ticket-class availability.",
 						schema: {
 							type: "string",
 							enum: [
@@ -939,7 +1051,12 @@ const openApiSpec = {
 				properties: {
 					id: { type: "string", example: "JRDC07XW6Y" },
 					createdAt: { type: "string", format: "date-time" },
-					userId: {type: "string", nullable: true, description: "ID of the user account that created the booking, if any.",},
+					userId: {
+						type: "string",
+						nullable: true,
+						description:
+							"ID of the user account that created the booking, if any.",
+					},
 					scheduleId: { type: "string" },
 					tripId: { type: "string", example: "winter-wetlands" },
 					ticketClass: { type: "string" },
