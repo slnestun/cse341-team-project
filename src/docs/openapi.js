@@ -210,7 +210,78 @@ const openApiSpec = {
 		"/api/bookings": {
 			get: {
 				tags: ["Bookings"],
-				summary: "Get all bookings",
+				summary: "Get a paginated list of bookings",
+				description: "Returns bookings in stable, paginated result sets, sorted by booking date by default.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						description: "Page number to return. Defaults to 1.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							default: 1,
+						},
+					},
+					{
+						name: "pageSize",
+						in: "query",
+						description: "Number of bookings per page. Defaults to 10 and cannot exceed 50.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							maximum: 50,
+							default: 10,
+						},
+					},
+					{
+						name: "sort",
+						in: "query",
+						description: "Field to sort by.",
+						schema: {
+							type: "string",
+							enum: ["bookingDate", "createdAt", "ticketClass", "totalPrice"],
+							default: "createdAt",
+						},
+					},
+					{
+						name: "order",
+						in: "query",
+						description: "Sort direction.",
+						schema: {
+							type: "string",
+							enum: ["asc", "desc"],
+							default: "asc",
+						},
+					},
+										{
+						name: "ticketClass",
+						in: "query",
+						description: "Filter by ticket class.",
+						schema: {
+							type: "string",
+							enum: ["standard", "premium", "first"],
+						},
+					},
+					{
+						name: "startDate",
+						in: "query",
+						description: "Filter by start date (ISO format).",
+						schema: {
+							type: "string",
+							format: "date",
+						},
+					},
+					{
+						name: "endDate",
+						in: "query",
+						description: "Filter by end date (ISO format). Inclusive.",
+						schema: {
+							type: "string",
+							format: "date",
+						},
+					},
+				],
 				responses: {
 					200: {
 						description: "Bookings retrieved successfully.",
@@ -219,15 +290,50 @@ const openApiSpec = {
 								schema: {
 									type: "object",
 									properties: {
-										bookings: {
+										data: {
 											type: "array",
 											items: {
 												$ref: "#/components/schemas/Booking",
 											},
 										},
+										pagination: {
+											type: "object",
+											properties: {
+												page: { type: "integer", example: 1 },
+												pageSize: { type: "integer", example: 10 },
+												totalItems: { type: "integer", example: 24 },
+												totalPages: { type: "integer", example: 3 },
+												hasNextPage: { type: "boolean", example: true },
+												hasPreviousPage: { type: "boolean", example: false },
+											},
+										},
+										sort: {
+											type: "object",
+											properties: {
+												field: { type: "string", example: "createdAt" },
+												order: { type: "string", example: "asc" },
+											},
+										},
+										filters: {
+											type: "object",
+											properties: {
+												ticketClass: { type: "string", nullable: true },
+												startDate: { type: "string", nullable: true },
+												endDate: { type: "string", nullable: true },
+											},
+										},
 									},
 								},
-								example: { bookings: [] },
+							},
+						},
+					},
+					400: {
+						description: "Invalid query parameters.",
+						content: {
+							"application/json": {
+								example: {
+									error: "page must be an integer >= 1 and pageSize an integer between 1 and 50",
+								},
 							},
 						},
 					},
