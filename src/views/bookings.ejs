@@ -2,6 +2,20 @@
 
 <section>
 	<h1>Bookings Admin</h1>
+	<form id="filter-form" style="margin-bottom: 20px; display: flex; gap: 10px;">
+    	<select id="ticketClass" name="ticketClass">
+        	<option value="">All Classes</option>
+        	<option value="standard">Standard</option>
+        	<option value="premium">Premium</option>
+        	<option value="first">First</option>
+    	</select>
+    
+    	<input type="date" id="startDate" name="startDate" />
+    	<input type="date" id="endDate" name="endDate" />
+    
+    	<button type="submit">Apply Filters</button>
+    	<button type="button" id="clear-filters">Clear</button>
+	</form>
 	<p id="bookings-status" role="status">Loading bookings…</p>
 	<div id="bookings-list"></div>
 	<nav aria-label="Bookings pagination" class="mt-3">
@@ -28,18 +42,28 @@
 		const template = document.querySelector("#booking-template");
 		const paginationControls = document.querySelector("#pagination-controls");
 
+		// get the filter values from the form
+		const ticketClass = document.querySelector("#ticketClass").value;
+		const startDate = document.querySelector("#startDate").value;
+		const endDate = document.querySelector("#endDate").value;
+
 		status.textContent = "Loading bookings…";
 		currentPage = page;
 
 		try {
-			// 2. Add query parameters for pagination to the API request
-			const response = await fetch(`/api/bookings?page=${page}&pageSize=10`);
+			// Build the API URL with query parameters for pagination and filters
+			let url = `/api/bookings?page=${page}&pageSize=10`;
+			if (ticketClass) url += `&ticketClass=${ticketClass}`;
+			if (startDate) url += `&startDate=${startDate}`;
+			if (endDate) url += `&endDate=${endDate}`;
+
+			const response = await fetch(url);
 
 			if (!response.ok) {
-				throw new Error("Unable to load bookings.");
+				const errorData = await response.json();
+				throw new Error(errorData.error || "Unable to load bookings.");
 			}
 
-			// 3. receive the data and pagination info from the API
 			const { data, pagination } = await response.json();
 			const fragment = document.createDocumentFragment();
 
@@ -57,20 +81,28 @@
 
 			list.replaceChildren(fragment);
 			
-			// 4. Update the status message based on the number of bookings and pagination info
 			status.textContent = data.length === 0
-				? "No bookings yet."
+				? "No bookings found for these filters."
 				: `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total bookings).`;
 
-			// 5. draw pagination controls based on the metadata
 			renderPagination(pagination);
 
 		} catch (error) {
 			console.error(error);
-			status.textContent = "Couldn’t load bookings. Please try again.";
-			paginationControls.innerHTML = ""; // clear pagination controls on error
+			status.textContent = error.message || "Couldn’t load bookings. Please try again.";
+			paginationControls.innerHTML = "";
 		}
 	};
+
+    document.querySelector("#filter-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        loadBookings(1); // Reset to page 1 when applying filters
+    });
+
+    document.querySelector("#clear-filters").addEventListener("click", () => {
+        document.querySelector("#filter-form").reset();
+        loadBookings(1);
+    });
 
 	// show pagination controls based on the metadata from the API
 	const renderPagination = (pagination) => {

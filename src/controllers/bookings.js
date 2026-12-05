@@ -13,7 +13,7 @@ export async function getAllBookings(req, res) {
 		const db = getDb();
 		const collection = db.collection("bookings");
 
-		// 1. Pagination using query parameters
+		// 1. Pagination
 		const page = req.query.page ? parseInt(req.query.page, 10) : 1;
 		const pageSize = req.query.pageSize ? parseInt(req.query.pageSize, 10) : 10;
 
@@ -23,42 +23,73 @@ export async function getAllBookings(req, res) {
 			});
 		}
 
-		// 2. Sorting using query parameters 
+		// 2. Sorting
 		const sortField = req.query.sort || "createdAt";
 		const order = String(req.query.order || "asc").toLowerCase();
 		const sortDirection = order === "desc" ? -1 : 1;
 
-		// 3. Query to mongoDB
-		const totalItems = await collection.countDocuments();
+		// 3. Filters
+		const filter = {};
+		const appliedFilters = { ticketClass: null, startDate: null, endDate: null };
+
+		if (req.query.ticketClass) {
+			const ticketClass = String(req.query.ticketClass).toLowerCase();
+			const validClasses = ["standard", "premium", "first"]; 
+			if (!validClasses.includes(ticketClass)) {
+				return res.status(400).json({ error: "ticketClass must be standard, premium, or first" });
+			}
+			filter.ticketClass = ticketClass;
+			appliedFilters.ticketClass = ticketClass;
+		}
+
+		if (req.query.startDate || req.query.endDate) {
+			const range = {};
+			if (req.query.startDate) {
+				const start = new Date(req.query.startDate);
+				if (isNaN(start.getTime())) {
+					return res.status(400).json({ error: "startDate must be a valid date" });
+				}
+				start.setUTCHours(0, 0, 0, 0);
+				range.$gte = start.toISOString();
+				appliedFilters.startDate = req.query.startDate;
+			}
+			if (req.query.endDate) {
+				const end = new Date(req.query.endDate);
+				if (isNaN(end.getTime())) {
+					return res.status(400).json({ error: "endDate must be a valid date" });
+				}
+				end.setUTCHours(23, 59, 59, 999);
+				range.$lte = end.toISOString();
+				appliedFilters.endDate = req.query.endDate;
+			}
+			if (range.$gte && range.$lte && range.$gte > range.$lte) {
+				return res.status(400).json({ error: "startDate must be before or equal to endDate" });
+			}
+			filter.createdAt = range; // Filter using createdAt
+		}
+
+		// 4. Query to native MongoDB
+		const totalItems = await collection.countDocuments(filter);
 		const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 		const skip = (page - 1) * pageSize;
 
 		const bookings = await collection
-			.find({})
+			.find(filter)
 			.sort({ [sortField]: sortDirection })
 			.skip(skip)
 			.limit(pageSize)
 			.toArray();
 
-		// Answers
+		// 5. Answers
 		return res.status(200).json({
 			data: bookings,
-			pagination: {
-				page,
-				pageSize,
-				totalItems,
-				totalPages,
-				hasNextPage: page < totalPages,
-				hasPreviousPage: page > 1,
-			},
+			pagination: { page, pageSize, totalItems, totalPages, hasNextPage: page < totalPages, hasPreviousPage: page > 1 },
 			sort: { field: sortField, order },
-			filters: {},
+			filters: appliedFilters,
 		});
 	} catch (error) {
 		console.error("Error fetching bookings:", error);
-		return res.status(500).json({
-			error: "Unable to load bookings.",
-		});
+		return res.status(500).json({ error: "Unable to load bookings." });
 	}
 }
 

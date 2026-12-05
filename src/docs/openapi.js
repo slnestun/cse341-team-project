@@ -254,6 +254,33 @@ const openApiSpec = {
 							default: "asc",
 						},
 					},
+										{
+						name: "ticketClass",
+						in: "query",
+						description: "Filter by ticket class.",
+						schema: {
+							type: "string",
+							enum: ["standard", "premium", "first"],
+						},
+					},
+					{
+						name: "startDate",
+						in: "query",
+						description: "Filter by start date (ISO format).",
+						schema: {
+							type: "string",
+							format: "date",
+						},
+					},
+					{
+						name: "endDate",
+						in: "query",
+						description: "Filter by end date (ISO format). Inclusive.",
+						schema: {
+							type: "string",
+							format: "date",
+						},
+					},
 				],
 				responses: {
 					200: {
@@ -289,7 +316,11 @@ const openApiSpec = {
 										},
 										filters: {
 											type: "object",
-											example: {}, 
+											properties: {
+												ticketClass: { type: "string", nullable: true },
+												startDate: { type: "string", nullable: true },
+												endDate: { type: "string", nullable: true },
+											},
 										},
 									},
 								},
