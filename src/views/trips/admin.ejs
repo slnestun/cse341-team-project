@@ -1,94 +1,38 @@
 <%- include('../partials/header') %>
 
-    <h1><%- title %></h1>
+	<section class="trip-admin">
+		<h1>Trips Admin</h1>
+		<p><a href="/admin">Back to Admin Dashboard</a></p>
 
-    <form id="admin-trips-filters" aria-label="Filter and search trips">
-        <label for="admin-region-filter">Region:</label>
-        <select id="admin-region-filter" name="region">
-            <option value="all">All Regions</option>
-        </select>
+		<form id="admin-trips-filters" aria-label="Filter and search trips">
+			<label for="admin-region-filter">Region:</label>
+			<select id="admin-region-filter" name="region">
+				<option value="all">All Regions</option>
+			</select>
 
-        <label for="admin-season-filter">Season:</label>
-        <select id="admin-season-filter" name="season">
-            <option value="all">Any Season</option>
-        </select>
+			<label for="admin-season-filter">Season:</label>
+			<select id="admin-season-filter" name="season">
+				<option value="all">Any Season</option>
+			</select>
 
-        <label for="admin-search-input">Search:</label>
-        <input type="search" id="admin-search-input" name="search"
-            placeholder="Search by trip name or description..." />
+			<label for="admin-search-input">Search:</label>
+			<input type="search" id="admin-search-input" name="search"
+				placeholder="Search by trip name or description..." />
 
-        <button type="submit" id="admin-search-submit">Search</button>
-        <button type="button" id="admin-filters-reset">Clear Filters</button>
-    </form>
+			<button type="submit" id="admin-search-submit">Search</button>
+			<button type="button" id="admin-filters-reset">Clear Filters</button>
+		</form>
 
-    <p id="admin-trips-loading">Loading trips...</p>
+		<p id="trips-status" role="status">Loading trips…</p>
+		<div id="trips-list"></div>
 
-    <p id="admin-trips-error" hidden>
-        Unable to load trips right now. Please try again later.
-    </p>
+		<nav id="trips-pagination" aria-label="Trips pagination">
+			<button type="button" id="trips-prev-page" disabled>Previous</button>
+			<span id="trips-page-info" aria-live="polite"></span>
+			<button type="button" id="trips-next-page" disabled>Next</button>
+		</nav>
+	</section>
 
-    <p id="admin-trips-empty" hidden>No trips match your current filters.</p>
+	<script src="/js/trips-admin.js" defer></script>
 
-    <div class="routes-grid" id="admin-trips-list"></div>
-
-    <nav id="admin-trip-pagination" aria-label="Trips admin pagination">
-        <button type="button" id="admin-trips-previous" disabled>Previous</button>
-        <span id="admin-trips-page-summary" aria-live="polite"></span>
-        <button type="button" id="admin-trips-next" disabled>Next</button>
-    </nav>
-
-    <template id="admin-trip-card-template">
-        <div class="route-card">
-            <div class="route-header">
-                <h2 class="route-name" data-field="name"></h2>
-                <span class="route-region" data-field="region"></span>
-            </div>
-
-            <div class="station-info">
-                <div class="station">
-                    <div class="station-type">From:</div>
-                    <div class="station-name" data-field="startStation"></div>
-                </div>
-
-                <div class="route-arrow">&#8594;</div>
-
-                <div class="station">
-                    <div class="station-type">To:</div>
-                    <div class="station-name" data-field="endStation"></div>
-                </div>
-            </div>
-
-            <div class="route-details">
-                <div class="detail-item">
-                    <span class="detail-label">Trip ID:</span>
-                    <span data-field="id"></span>
-                </div>
-
-                <div class="detail-item">
-                    <span class="detail-label">Duration:</span>
-                    <span data-field="duration"></span>
-                </div>
-
-                <div class="detail-item">
-                    <span class="detail-label">Distance:</span>
-                    <span data-field="distance"></span> km
-                </div>
-
-                <div class="detail-item">
-                    <span class="season-badge" data-field="season"></span>
-                </div>
-            </div>
-
-            <div class="route-description" data-field="description"></div>
-
-            <div class="route-actions">
-                <a href="#" class="view-details-btn" data-field="details">
-                    View Details &#8594;
-                </a>
-            </div>
-        </div>
-    </template>
-
-    <script src="/js/trips-admin.js" defer></script>
-
-    <%- include('../partials/footer') %>
+	<%- include('../partials/footer') %>
