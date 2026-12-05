@@ -49,7 +49,7 @@ router.get("/api/trains/:id", getTrainById);
 router.get("/api/trips/:id/schedules", getSchedulesForTripAndMonth);
 
 // Booking routes
-router.get("/api/bookings", getAllBookings);
+router.get("/api/bookings", requireApiRole, getAllBookings);
 
 // Ticket class routes
 router.get("/api/ticket-classes", (req, res) => {
