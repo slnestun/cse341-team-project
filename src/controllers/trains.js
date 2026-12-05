@@ -53,12 +53,39 @@ export async function getAllTrains(req, res) {
 		});
 	}
 
+	const searchValue = req.query.search ?? "";
+
+	const hasBracketedSearch = Object.keys(req.query).some((key) =>
+		key.startsWith("search["),
+	);
+
+	if (typeof searchValue !== "string" || hasBracketedSearch) {
+		return res.status(400).json({
+			error: "Search must be a string.",
+		});
+	}
+
+	const search = searchValue.trim();
+
+	if (search.length > 100) {
+		return res.status(400).json({
+			error: "Search cannot exceed 100 characters.",
+		});
+	}
+
 	try {
-		const { trains, totalItems } = await getPaginatedTrains(page, limit);
+		const { trains, totalItems } = await getPaginatedTrains(
+			page,
+			limit,
+			search,
+		);
 		const totalPages = Math.ceil(totalItems / limit);
 
 		return res.status(200).json({
 			trains,
+			filters: {
+				search,
+			},
 			pagination: {
 				page,
 				limit,

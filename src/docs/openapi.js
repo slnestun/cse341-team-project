@@ -765,7 +765,7 @@ const openApiSpec = {
 				tags: ["Trains"],
 				summary: "Get a paginated list of trains",
 				description:
-					"Returns trains sorted by name ascending, then ID ascending. Out-of-range pages return an empty trains array.",
+					"Returns trains sorted by name ascending, then ID ascending. Supports case-insensitive literal keyword search across names, operators, and descriptions. Results remain paginated. Out-of-range pages return an empty trains array.",
 				parameters: [
 					{
 						name: "page",
@@ -788,6 +788,16 @@ const openApiSpec = {
 							default: 10,
 						},
 					},
+					{
+						name: "search",
+						in: "query",
+						description:
+							"Optional literal keyword matched against train names, operators, and descriptions. Surrounding whitespace is trimmed. Empty searches return all trains. Repeated or bracketed search parameters are rejected. Search must not exceed 100 characters after trimming.",
+						schema: {
+							type: "string",
+						},
+						example: "JR",
+					},
 				],
 				responses: {
 					200: {
@@ -796,12 +806,24 @@ const openApiSpec = {
 							"application/json": {
 								schema: {
 									type: "object",
-									required: ["trains", "pagination"],
+									required: ["trains", "filters", "pagination"],
 									properties: {
 										trains: {
 											type: "array",
 											items: {
 												$ref: "#/components/schemas/Train",
+											},
+										},
+										filters: {
+											type: "object",
+											required: ["search"],
+											properties: {
+												search: {
+													type: "string",
+													description:
+														"The trimmed search value applied to the query.",
+													example: "JR",
+												},
 											},
 										},
 										pagination: {
@@ -853,7 +875,7 @@ const openApiSpec = {
 					},
 					400: {
 						description:
-							"Invalid pagination parameters, unsafe numeric values, or limit above 100.",
+							"Invalid pagination parameters, limit above 100, or invalid search parameters. Search must be a single string of at most 100 characters after trimming.",
 						content: {
 							"application/json": {
 								schema: {

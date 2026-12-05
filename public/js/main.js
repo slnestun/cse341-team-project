@@ -226,6 +226,10 @@ const hookTrainsCatalog = async () => {
 	const nextButton = document.getElementById("trains-next");
 	const pageInfo = document.getElementById("trains-page-info");
 
+	const searchForm = document.getElementById("train-search-form");
+	const searchInput = document.getElementById("train-search");
+	const clearButton = document.getElementById("train-search-clear");
+
 	if (!listEl || !templateEl) {
 		return;
 	}
@@ -262,7 +266,11 @@ const hookTrainsCatalog = async () => {
 	let currentPage = 1;
 	let pagination = null;
 
+	let activeSearch = "";
+	const latestRequest = createLatestRequest();
+
 	const loadTrains = async (page) => {
+		const request = latestRequest.begin();
 		previousButton.disabled = true;
 		nextButton.disabled = true;
 
@@ -275,7 +283,18 @@ const hookTrainsCatalog = async () => {
 		}
 
 		try {
-			const response = await fetch(`/api/trains?page=${page}&limit=10`);
+			const parameters = new URLSearchParams({
+				page: String(page),
+				limit: "10",
+			});
+
+			if (activeSearch) {
+				parameters.set("search", activeSearch);
+			}
+
+			const response = await fetch(`/api/trains?${parameters}`, {
+				signal: request.signal,
+			});
 
 			if (!response.ok) {
 				throw new Error(`Failed to load trains (${response.status})`);
@@ -287,6 +306,10 @@ const hookTrainsCatalog = async () => {
 				throw new Error("Invalid train response.");
 			}
 
+			if (!request.isCurrent()) {
+				return;
+			}
+
 			renderTrains(payload.trains);
 
 			pagination = payload.pagination;
@@ -294,9 +317,13 @@ const hookTrainsCatalog = async () => {
 
 			pageInfo.textContent =
 				pagination.totalItems === 0
-					? "No trains available."
+					? "No matching trains found."
 					: `Page ${currentPage} of ${pagination.totalPages}`;
 		} catch (error) {
+			if (error.name === "AbortError" || !request.isCurrent()) {
+				return;
+			}
+
 			console.error("Error loading trains:", error);
 
 			if (errorEl) {
@@ -305,12 +332,14 @@ const hookTrainsCatalog = async () => {
 					"Unable to load trains. Please refresh or try the page again.";
 			}
 		} finally {
-			if (loadingEl) {
-				loadingEl.hidden = true;
-			}
+			if (request.isCurrent()) {
+				if (loadingEl) {
+					loadingEl.hidden = true;
+				}
 
-			previousButton.disabled = !pagination?.hasPreviousPage;
-			nextButton.disabled = !pagination?.hasNextPage;
+				previousButton.disabled = !pagination?.hasPreviousPage;
+				nextButton.disabled = !pagination?.hasNextPage;
+			}
 		}
 	};
 
@@ -323,6 +352,17 @@ const hookTrainsCatalog = async () => {
 	});
 
 	loadTrains(currentPage);
+	searchForm.addEventListener("submit", (event) => {
+		event.preventDefault();
+		activeSearch = searchInput.value.trim();
+		loadTrains(1);
+	});
+
+	clearButton.addEventListener("click", () => {
+		searchInput.value = "";
+		activeSearch = "";
+		loadTrains(1);
+	});
 };
 
 document.addEventListener("DOMContentLoaded", () => {
