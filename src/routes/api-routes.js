@@ -8,6 +8,7 @@ import { getSchedulesForTripAndMonth } from "../controllers/schedules.js";
 import {
 	getAllTrips,
 	getTripById,
+	createTrip,
 	updateTrip,
 	deleteTrip,
 	getTripScheduleOptions,
@@ -38,6 +39,7 @@ router.delete("/api/users/:id", requireApiLogin, deleteUser);
 // Trip routes
 router.get("/api/trips", getAllTrips);
 router.get("/api/trips/:id", getTripById);
+router.post("/api/trips", requireApiRole("admin"), createTrip);
 router.put("/api/trips/:id", requireApiRole("admin"), updateTrip);
 router.delete("/api/trips/:id", requireApiRole("admin"), deleteTrip);
 router.get(
