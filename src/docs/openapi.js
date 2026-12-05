@@ -53,12 +53,12 @@ const openApiSpec = {
 	],
 	paths: {
 
-                "/api/users": {
+                                "/api/users": {
                         get: {
                                 tags: ["Users"],
                                 summary: "Get user accounts",
                                 description:
-                                        "Admins can view all user accounts using pagination and sorting. Customers can only view their own account. Requires authentication.",
+                                        "Admins can view all user accounts using pagination, sorting, role filtering, and keyword searching. Search is case-insensitive across display name, username, and email. Customers can only view their own account. Requires authentication.",
                                 parameters: [
                                         {
                                                 name: "page",
@@ -104,6 +104,28 @@ const openApiSpec = {
                                                         enum: ["asc", "desc"],
                                                         default: "asc"
                                                 }
+                                        },
+                                        {
+                                                name: "role",
+                                                in: "query",
+                                                required: false,
+                                                description: "Filter users by account role.",
+                                                schema: {
+                                                        type: "string",
+                                                        enum: ["customer", "admin"],
+                                                        example: "customer"
+                                                }
+                                        },
+                                        {
+                                                name: "search",
+                                                in: "query",
+                                                required: false,
+                                                description: "Case-insensitive keyword search across display name, username, and email. Maximum 100 characters.",
+                                                schema: {
+                                                        type: "string",
+                                                        maxLength: 100,
+                                                        example: "Samuel"
+                                                }
                                         }
                                 ],
                                 responses: {
@@ -132,7 +154,7 @@ const openApiSpec = {
                                                                                 },
                                                                                 pagination: {
                                                                                         type: "object",
-                                                                                        description: "Pagination metadata returned for admin requests.",
+                                                                                        description: "Pagination and filter metadata returned for admin requests.",
                                                                                         properties: {
                                                                                                 currentPage: { type: "integer", example: 1 },
                                                                                                 pageSize: { type: "integer", example: 10 },
@@ -141,7 +163,24 @@ const openApiSpec = {
                                                                                                 hasNextPage: { type: "boolean", example: true },
                                                                                                 hasPreviousPage: { type: "boolean", example: false },
                                                                                                 sortBy: { type: "string", example: "username" },
-                                                                                                sortOrder: { type: "string", enum: ["asc", "desc"], example: "asc" }
+                                                                                                sortOrder: { type: "string", enum: ["asc", "desc"], example: "asc" },
+                                                                                                filters: {
+                                                                                                        type: "object",
+                                                                                                        description: "Active role and keyword search filters.",
+                                                                                                        properties: {
+                                                                                                                role: {
+                                                                                                                        type: "string",
+                                                                                                                        nullable: true,
+                                                                                                                        enum: ["customer", "admin"],
+                                                                                                                        example: "customer"
+                                                                                                                },
+                                                                                                                search: {
+                                                                                                                        type: "string",
+                                                                                                                        nullable: true,
+                                                                                                                        example: "Samuel"
+                                                                                                                }
+                                                                                                        }
+                                                                                                }
                                                                                         }
                                                                                 }
                                                                         }
@@ -150,7 +189,7 @@ const openApiSpec = {
                                                 }
                                         },
                                         400: {
-                                                description: "Invalid pagination or sorting parameters."
+                                                description: "Invalid pagination, sorting, role filter, or search parameters."
                                         },
                                         401: {
                                                 description: "Authentication required."

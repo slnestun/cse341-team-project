@@ -213,6 +213,174 @@ describe('User API authentication', () => {
         expect(response.status).toBe(400);
         expect(response.body).toHaveProperty('error');
     });
+
+    // Keyword search tests.
+
+    test('searches users by display name', async () => {
+        const response = await adminAgent.get(
+            '/api/users?search=TEST%20CUSTOMER'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0].displayName).toBe('Test Customer');
+        expect(response.body.filters.search).toBe('TEST CUSTOMER');
+    });
+
+    test('searches users by username', async () => {
+        const response = await adminAgent.get(
+            '/api/users?search=anothercustomer'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0].username).toBe('anothercustomer');
+    });
+
+    test('searches users by email', async () => {
+        const response = await adminAgent.get(
+            '/api/users?search=admin@example.com'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0].email).toBe('admin@example.com');
+    });
+
+    // Role filter tests.
+
+    test('filters users by customer role', async () => {
+        const response = await adminAgent.get(
+            '/api/users?role=customer'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(2);
+        expect(response.body.pagination.totalItems).toBe(2);
+        expect(response.body.filters.role).toBe('customer');
+
+        response.body.users.forEach((user) => {
+            expect(user.role.name).toBe('customer');
+        });
+    });
+
+    test('filters users by admin role', async () => {
+        const response = await adminAgent.get(
+            '/api/users?role=admin'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0].role.name).toBe('admin');
+        expect(response.body.filters.role).toBe('admin');
+    });
+
+    // Combined search and filter tests.
+
+    test('combines keyword search and role filtering', async () => {
+        const response = await adminAgent.get(
+            '/api/users?search=customer&role=customer'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(2);
+        expect(response.body.pagination.totalItems).toBe(2);
+
+        response.body.users.forEach((user) => {
+            expect(user.role.name).toBe('customer');
+        });
+    });
+
+    test('paginates filtered search results correctly', async () => {
+        await User.insertMany(
+            Array.from({ length: 10 }, (_, index) => ({
+                displayName: `Search Pagination User ${index}`,
+                username: `paginationuser${String(index).padStart(2, '0')}`,
+                email: `paginationuser${index}@example.com`,
+                passwordHash: 'test-hash',
+                role: customer.role
+            }))
+        );
+
+        const firstPage = await adminAgent.get(
+            '/api/users?search=Search%20Pagination&role=customer&page=1&limit=5'
+        );
+
+        const secondPage = await adminAgent.get(
+            '/api/users?search=Search%20Pagination&role=customer&page=2&limit=5'
+        );
+
+        expect(firstPage.status).toBe(200);
+        expect(secondPage.status).toBe(200);
+
+        expect(firstPage.body.users).toHaveLength(5);
+        expect(secondPage.body.users).toHaveLength(5);
+
+        expect(firstPage.body.pagination).toMatchObject({
+            currentPage: 1,
+            pageSize: 5,
+            totalItems: 10,
+            totalPages: 2,
+            hasNextPage: true,
+            hasPreviousPage: false
+        });
+
+        expect(secondPage.body.pagination).toMatchObject({
+            currentPage: 2,
+            pageSize: 5,
+            totalItems: 10,
+            totalPages: 2,
+            hasNextPage: false,
+            hasPreviousPage: true
+        });
+    });
+
+    // Search and filter validation tests.
+
+    test('rejects an invalid role filter', async () => {
+        const response = await adminAgent.get(
+            '/api/users?role=superadmin'
+        );
+
+        expect(response.status).toBe(400);
+        expect(response.body.error).toBe(
+            'Role must be either customer or admin'
+        );
+    });
+
+    test('rejects search values longer than 100 characters', async () => {
+        const search = 'a'.repeat(101);
+
+        const response = await adminAgent.get(
+            `/api/users?search=${search}`
+        );
+
+        expect(response.status).toBe(400);
+        expect(response.body.error).toBe(
+            'Search cannot exceed 100 characters'
+        );
+    });
+
+    test('rejects non-string search parameters', async () => {
+        const response = await adminAgent.get(
+        '/api/users?search=customer&search=admin'
+        );
+
+        expect(response.status).toBe(400);
+        expect(response.body.error).toBe('Search must be a string'
+
+        );
+    });
+
+    test('does not interpret search input as a regular expression', async () => {
+        const response = await adminAgent.get(
+            '/api/users?search=%5B'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(0);
+        expect(response.body.pagination.totalItems).toBe(0);
+    });
 });
 
 describe('User account permissions', () => {

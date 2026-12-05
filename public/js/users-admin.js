@@ -9,12 +9,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextButton = document.getElementById('users-next');
     const pageInfo = document.getElementById('users-page-info');
 
+    const searchInput = document.getElementById('users-search');
+    const roleFilter = document.getElementById('users-role-filter');
+
     if (!usersContainer) return;
 
     let currentUser = null;
     let currentPage = 1;
     const pageSize = 10;
     let pagination = null;
+    let searchTimeout = null;
+    let activeRequest = null;
 
     const showMessage = (message, type = 'info') => {
         if (!messageContainer) return;
@@ -63,6 +68,13 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const loadUsers = async () => {
+        if (activeRequest) {
+            activeRequest.abort();
+        }
+
+        const controller = new AbortController();
+        activeRequest = controller;
+
         if (loadingMessage) {
             loadingMessage.hidden = false;
         }
@@ -79,7 +91,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 limit: String(pageSize)
             });
 
-            const response = await fetch(`/api/users?${query}`);
+            const search = searchInput?.value.trim() || '';
+            const role = roleFilter?.value || '';
+
+            if (search) {
+                query.set('search', search);
+            }
+
+            if (role) {
+                query.set('role', role);
+            }
+
+            const response = await fetch(`/api/users?${query}`, {
+                signal: controller.signal
+            });
+
             const data = await response.json();
 
             if (!response.ok) {
@@ -88,10 +114,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             }
 
+            // Ignore responses from requests that are no longer active.
+            if (activeRequest !== controller) return;
+
             currentUser = data.currentUser || null;
             pagination = data.pagination || null;
 
-            // If a deletion leaves the current page out of range,
+            // If deletion leaves the current page out of range,
             // move back to the last available page.
             if (
                 pagination &&
@@ -117,6 +146,10 @@ document.addEventListener('DOMContentLoaded', () => {
             renderUsers(data.users);
             updatePaginationControls();
         } catch (error) {
+            if (error.name === 'AbortError') return;
+
+            if (activeRequest !== controller) return;
+
             if (loadingMessage) {
                 loadingMessage.hidden = true;
             }
@@ -126,6 +159,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             showMessage(error.message, 'error');
+        } finally {
+            if (activeRequest === controller) {
+                activeRequest = null;
+            }
         }
     };
 
@@ -257,6 +294,27 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // Search users after a short delay.
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchTimeout);
+
+            searchTimeout = setTimeout(() => {
+                currentPage = 1;
+                loadUsers();
+            }, 300);
+        });
+    }
+
+    // Reload users immediately when the role changes.
+    if (roleFilter) {
+        roleFilter.addEventListener('change', () => {
+            currentPage = 1;
+            loadUsers();
+        });
+    }
+
+    // Previous page.
     if (previousButton) {
         previousButton.addEventListener('click', () => {
             if (pagination?.hasPreviousPage) {
@@ -266,6 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Next page.
     if (nextButton) {
         nextButton.addEventListener('click', () => {
             if (pagination?.hasNextPage) {

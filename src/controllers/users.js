@@ -1,5 +1,7 @@
 
 import mongoose from 'mongoose';
+import Role from '../models/schemas/roles.js';
+
 import {
     getPaginatedUsers as findPaginatedUsers,
     getUserById as findUserById,
@@ -19,9 +21,16 @@ export async function getAllUsers(req, res) {
             role: req.user.role
         };
 
-        // Read and validate pagination parameters.
-        const { page: pageParam, limit: limitParam, sortBy: sortByParam, sortOrder: sortOrderParam } = req.query;
+        const {
+            page: pageParam,
+            limit: limitParam,
+            sortBy: sortByParam,
+            sortOrder: sortOrderParam,
+            role: roleParam,
+            search: searchParam
+        } = req.query;
 
+        // Validate pagination parameters.
         const isValidPositiveInteger = (value) => {
             return (
                 typeof value === 'string' &&
@@ -31,13 +40,19 @@ export async function getAllUsers(req, res) {
             );
         };
 
-        if (pageParam !== undefined && !isValidPositiveInteger(pageParam)) {
+        if (
+            pageParam !== undefined &&
+            !isValidPositiveInteger(pageParam)
+        ) {
             return res.status(400).json({
                 error: 'Page must be a positive integer'
             });
         }
 
-        if (limitParam !== undefined && !isValidPositiveInteger(limitParam)) {
+        if (
+            limitParam !== undefined &&
+            !isValidPositiveInteger(limitParam)
+        ) {
             return res.status(400).json({
                 error: 'Limit must be a positive integer'
             });
@@ -52,6 +67,7 @@ export async function getAllUsers(req, res) {
             });
         }
 
+        // Validate sorting parameters.
         const allowedSortFields = [
             'username',
             'displayName',
@@ -59,8 +75,13 @@ export async function getAllUsers(req, res) {
             'createdAt'
         ];
 
-        const sortBy = sortByParam === undefined ? 'username' : sortByParam;
-        const sortOrder = sortOrderParam === undefined ? 'asc' : sortOrderParam;
+        const sortBy = sortByParam === undefined
+            ? 'username'
+            : sortByParam;
+
+        const sortOrder = sortOrderParam === undefined
+            ? 'asc'
+            : sortOrderParam;
 
         if (
             typeof sortBy !== 'string' ||
@@ -80,12 +101,101 @@ export async function getAllUsers(req, res) {
             });
         }
 
+        // Validate role filter.
+        let roleFilter = null;
+
+        if (roleParam !== undefined) {
+            if (typeof roleParam !== 'string') {
+                return res.status(400).json({
+                    error: 'Role must be either customer or admin'
+                });
+            }
+
+            roleFilter = roleParam.trim().toLowerCase();
+
+            if (!['customer', 'admin'].includes(roleFilter)) {
+                return res.status(400).json({
+                    error: 'Role must be either customer or admin'
+                });
+            }
+        }
+
+        // Validate keyword search.
+        if (
+            searchParam !== undefined &&
+            typeof searchParam !== 'string'
+        ) {
+            return res.status(400).json({
+                error: 'Search must be a string'
+            });
+        }
+
+        const search = searchParam === undefined
+            ? ''
+            : searchParam.trim();
+
+        if (search.length > 100) {
+            return res.status(400).json({
+                error: 'Search cannot exceed 100 characters'
+            });
+        }
+
+        // Admins can view, search, filter, and paginate all users.
         if (req.user.role === 'admin') {
+            const userFilter = {};
+
+            // Resolve role name to its MongoDB ObjectId.
+            if (roleFilter) {
+                const roleDocument = await Role.findOne({
+                    name: roleFilter
+                });
+
+                if (!roleDocument) {
+                    return res.status(200).json({
+                        users: [],
+                        currentUser,
+                        pagination: {
+                            currentPage: page,
+                            pageSize: limit,
+                            totalItems: 0,
+                            totalPages: 0,
+                            hasNextPage: false,
+                            hasPreviousPage: false,
+                            sortBy,
+                            sortOrder
+                        },
+                        filters: {
+                            role: roleFilter,
+                            search
+                        }
+                    });
+                }
+
+                userFilter.role = roleDocument._id;
+            }
+
+            // Search display name, username, and email.
+            if (search) {
+                const escapedSearch = search.replace(
+                    /[.*+?^${}()|[\]\\]/g,
+                    '\\$&'
+                );
+
+                const searchRegex = new RegExp(escapedSearch, 'i');
+
+                userFilter.$or = [
+                    { displayName: searchRegex },
+                    { username: searchRegex },
+                    { email: searchRegex }
+                ];
+            }
+
             const { users, totalItems } = await findPaginatedUsers({
                 page,
                 limit,
                 sortBy,
-                sortOrder
+                sortOrder,
+                filter: userFilter
             });
 
             const totalPages = Math.ceil(totalItems / limit);
@@ -99,9 +209,13 @@ export async function getAllUsers(req, res) {
                     totalItems,
                     totalPages,
                     hasNextPage: page < totalPages,
-                    hasPreviousPage: page > 1,
+                    hasPreviousPage: page > 1 && totalPages > 0,
                     sortBy,
                     sortOrder
+                },
+                filters: {
+                    role: roleFilter,
+                    search
                 }
             });
         }

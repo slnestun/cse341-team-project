@@ -37,18 +37,19 @@ const getAllUsers = async () => {
         .lean();
 };
 
-// Return a paginated list of users without password hashes.
+// Return a filtered and paginated list of users without password hashes.
 const getPaginatedUsers = async ({
     page = 1,
     limit = 10,
     sortBy = 'username',
-    sortOrder = 'asc'
+    sortOrder = 'asc',
+    filter = {}
 }) => {
     const skip = (page - 1) * limit;
     const sortDirection = sortOrder === 'desc' ? -1 : 1;
 
     const [users, totalItems] = await Promise.all([
-        User.find({})
+        User.find(filter)
             .select('-passwordHash')
             .populate('role', 'name')
             .sort({ [sortBy]: sortDirection })
@@ -56,7 +57,7 @@ const getPaginatedUsers = async ({
             .limit(limit)
             .lean(),
 
-        User.countDocuments({})
+        User.countDocuments(filter)
     ]);
 
     return {
