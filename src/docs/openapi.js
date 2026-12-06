@@ -1,3 +1,11 @@
+const unauthorizedResponse = {
+	description: "Authentication required. The request has no valid session.",
+	content: {
+		"application/json": {
+			example: { message: "Authentication required" },
+		},
+	},
+};
 
 const openApiSpec = {
 	openapi: "3.0.3",
@@ -49,7 +57,78 @@ const openApiSpec = {
 				tags: ["Users"],
 				summary: "Get user accounts",
 				description:
-					"Admins can view all user accounts. Customers can only view their own account. Requires authentication.",
+					"Admins can view all user accounts using pagination, sorting, role filtering, and keyword searching. Search is case-insensitive across display name, username, and email. Customers can only view their own account. Requires authentication.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						required: false,
+						description: "Page number. Defaults to 1.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							default: 1,
+						},
+					},
+					{
+						name: "limit",
+						in: "query",
+						required: false,
+						description:
+							"Number of users per page. Defaults to 10 and cannot exceed 50.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							maximum: 50,
+							default: 10,
+						},
+					},
+					{
+						name: "sortBy",
+						in: "query",
+						required: false,
+						description: "Field used to sort users.",
+						schema: {
+							type: "string",
+							enum: ["username", "displayName", "email", "createdAt"],
+							default: "username",
+						},
+					},
+					{
+						name: "sortOrder",
+						in: "query",
+						required: false,
+						description: "Sort direction.",
+						schema: {
+							type: "string",
+							enum: ["asc", "desc"],
+							default: "asc",
+						},
+					},
+					{
+						name: "role",
+						in: "query",
+						required: false,
+						description: "Filter users by account role.",
+						schema: {
+							type: "string",
+							enum: ["customer", "admin"],
+							example: "customer",
+						},
+					},
+					{
+						name: "search",
+						in: "query",
+						required: false,
+						description:
+							"Case-insensitive keyword search across display name, username, and email. Maximum 100 characters.",
+						schema: {
+							type: "string",
+							maxLength: 100,
+							example: "Samuel",
+						},
+					},
+				],
 				responses: {
 					200: {
 						description: "User accounts retrieved successfully.",
@@ -74,10 +153,51 @@ const openApiSpec = {
 												},
 											},
 										},
+										pagination: {
+											type: "object",
+											description:
+												"Pagination and filter metadata returned for admin requests.",
+											properties: {
+												currentPage: { type: "integer", example: 1 },
+												pageSize: { type: "integer", example: 10 },
+												totalItems: { type: "integer", example: 23 },
+												totalPages: { type: "integer", example: 3 },
+												hasNextPage: { type: "boolean", example: true },
+												hasPreviousPage: { type: "boolean", example: false },
+												sortBy: { type: "string", example: "username" },
+												sortOrder: {
+													type: "string",
+													enum: ["asc", "desc"],
+													example: "asc",
+												},
+												filters: {
+													type: "object",
+													description:
+														"Active role and keyword search filters.",
+													properties: {
+														role: {
+															type: "string",
+															nullable: true,
+															enum: ["customer", "admin"],
+															example: "customer",
+														},
+														search: {
+															type: "string",
+															nullable: true,
+															example: "Samuel",
+														},
+													},
+												},
+											},
+										},
 									},
 								},
 							},
 						},
+					},
+					400: {
+						description:
+							"Invalid pagination, sorting, role filter, or search parameters.",
 					},
 					401: {
 						description: "Authentication required.",
@@ -88,6 +208,7 @@ const openApiSpec = {
 				},
 			},
 		},
+
 		"/api/users/{id}": {
 			get: {
 				tags: ["Users"],
@@ -210,78 +331,9 @@ const openApiSpec = {
 		"/api/bookings": {
 			get: {
 				tags: ["Bookings"],
-				summary: "Get a paginated list of bookings",
-				description: "Returns bookings in stable, paginated result sets, sorted by booking date by default.",
-				parameters: [
-					{
-						name: "page",
-						in: "query",
-						description: "Page number to return. Defaults to 1.",
-						schema: {
-							type: "integer",
-							minimum: 1,
-							default: 1,
-						},
-					},
-					{
-						name: "pageSize",
-						in: "query",
-						description: "Number of bookings per page. Defaults to 10 and cannot exceed 50.",
-						schema: {
-							type: "integer",
-							minimum: 1,
-							maximum: 50,
-							default: 10,
-						},
-					},
-					{
-						name: "sort",
-						in: "query",
-						description: "Field to sort by.",
-						schema: {
-							type: "string",
-							enum: ["bookingDate", "createdAt", "ticketClass", "totalPrice"],
-							default: "createdAt",
-						},
-					},
-					{
-						name: "order",
-						in: "query",
-						description: "Sort direction.",
-						schema: {
-							type: "string",
-							enum: ["asc", "desc"],
-							default: "asc",
-						},
-					},
-										{
-						name: "ticketClass",
-						in: "query",
-						description: "Filter by ticket class.",
-						schema: {
-							type: "string",
-							enum: ["standard", "premium", "first"],
-						},
-					},
-					{
-						name: "startDate",
-						in: "query",
-						description: "Filter by start date (ISO format).",
-						schema: {
-							type: "string",
-							format: "date",
-						},
-					},
-					{
-						name: "endDate",
-						in: "query",
-						description: "Filter by end date (ISO format). Inclusive.",
-						schema: {
-							type: "string",
-							format: "date",
-						},
-					},
-				],
+				summary: "Get all bookings",
+				description:
+					"Admins receive all bookings. Customers receive only their own bookings: those linked to their account (`userId`) or that include their email in `passengers`. Requires authentication.",
 				responses: {
 					200: {
 						description: "Bookings retrieved successfully.",
@@ -337,6 +389,7 @@ const openApiSpec = {
 							},
 						},
 					},
+					401: unauthorizedResponse,
 					500: {
 						description: "Unable to load bookings.",
 						content: {
@@ -350,11 +403,184 @@ const openApiSpec = {
 				},
 			},
 		},
+		"/api/bookings/{id}": {
+			parameters: [
+				{
+					name: "id",
+					in: "path",
+					required: true,
+					description: "Booking confirmation code.",
+					schema: {
+						type: "string",
+					},
+					example: "JRDC07XW6Y",
+				},
+			],
+			put: {
+				tags: ["Bookings"],
+				summary: "Update a booking",
+				description:
+					"Updates editable fields (`ticketClass`, `selectedDay`, `passengers`) of a booking. Requires authentication. Admins can update any booking; customers can only update bookings linked to their account (`userId`) or that include their email in `passengers`.",
+				requestBody: {
+					required: true,
+					content: {
+						"application/json": {
+							schema: {
+								type: "object",
+								properties: {
+									ticketClass: {
+										type: "string",
+									},
+									selectedDay: {
+										type: "string",
+									},
+									passengers: {
+										type: "array",
+										minItems: 1,
+										items: {
+											type: "object",
+											required: ["firstName", "lastName", "email", "phone"],
+											properties: {
+												firstName: { type: "string" },
+												lastName: { type: "string" },
+												email: { type: "string", format: "email" },
+												phone: { type: "string" },
+											},
+										},
+									},
+								},
+							},
+							example: {
+								ticketClass: "first-class",
+								selectedDay: "2026-12-10",
+							},
+						},
+					},
+				},
+				responses: {
+					200: {
+						description: "Booking updated successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										booking: {
+											$ref: "#/components/schemas/Booking",
+										},
+									},
+								},
+							},
+						},
+					},
+					400: {
+						description: "Invalid update payload or missing editable fields.",
+						content: {
+							"application/json": {
+								example: {
+									error:
+										"Provide at least one field to update (ticketClass, selectedDay, or passengers).",
+								},
+							},
+						},
+					},
+					403: {
+						description:
+							"User does not have permission to update this booking.",
+						content: {
+							"application/json": {
+								example: {
+									error: "You do not have permission to update this booking.",
+								},
+							},
+						},
+					},
+					404: {
+						description: "Booking not found.",
+						content: {
+							"application/json": {
+								example: {
+									error: "Booking not found.",
+								},
+							},
+						},
+					},
+					500: {
+						description: "Unable to update booking.",
+						content: {
+							"application/json": {
+								example: {
+									error: "Unable to update booking.",
+								},
+							},
+						},
+					},
+				},
+			},
+			delete: {
+				tags: ["Bookings"],
+				summary: "Delete a booking",
+				description:
+					"Deletes a booking by confirmation code. Requires authentication. Admins can delete any booking; customers can only delete bookings linked to their account (`userId`) or that include their email in `passengers`.",
+				responses: {
+					200: {
+						description: "Booking deleted successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										message: { type: "string" },
+										id: { type: "string" },
+									},
+								},
+								example: {
+									message: "Booking deleted successfully.",
+									id: "JRDC07XW6Y",
+								},
+							},
+						},
+					},
+					403: {
+						description:
+							"User does not have permission to delete this booking.",
+						content: {
+							"application/json": {
+								example: {
+									error: "You do not have permission to delete this booking.",
+								},
+							},
+						},
+					},
+					404: {
+						description: "Booking not found.",
+						content: {
+							"application/json": {
+								example: {
+									error: "Booking not found.",
+								},
+							},
+						},
+					},
+					500: {
+						description: "Unable to delete booking.",
+						content: {
+							"application/json": {
+								example: {
+									error: "Unable to delete booking.",
+								},
+							},
+						},
+					},
+				},
+			},
+		},
 		"/api/trips": {
 			get: {
 				tags: ["Trips"],
 				summary: "Get a paginated list of trips",
-				description: "Returns scenic train trips in stable, paginated result sets.",
+				description:
+					"Returns scenic train trips in stable, paginated result sets. Results can be filtered by region, season, and a keyword found in the trip name or description.",
 				parameters: [
 					{
 						name: "page",
@@ -369,13 +595,33 @@ const openApiSpec = {
 					{
 						name: "limit",
 						in: "query",
-						description: "Number of trips per page. Defaults to 10 and cannot exceed 100.",
+						description:
+							"Number of trips per page. Defaults to 10 and cannot exceed 100.",
 						schema: {
 							type: "integer",
 							minimum: 1,
 							maximum: 100,
 							default: 10,
 						},
+					},
+					{
+						name: "region",
+						in: "query",
+						description: "Optional trip region, such as central or kansai.",
+						schema: { type: "string" },
+					},
+					{
+						name: "season",
+						in: "query",
+						description: "Optional best season, such as spring or autumn.",
+						schema: { type: "string" },
+					},
+					{
+						name: "search",
+						in: "query",
+						description:
+							"Optional case-insensitive keyword matched against trip names and descriptions.",
+						schema: { type: "string" },
 					},
 				],
 				responses: {
@@ -411,17 +657,45 @@ const openApiSpec = {
 												hasNextPage: { type: "boolean", example: true },
 											},
 										},
+										filters: {
+											type: "object",
+											properties: {
+												region: {
+													type: "string",
+													nullable: true,
+													example: "central",
+												},
+												season: {
+													type: "string",
+													nullable: true,
+													example: "spring",
+												},
+												search: {
+													type: "string",
+													nullable: true,
+													example: "scenic",
+												},
+											},
+										},
+										filterOptions: {
+											type: "object",
+											properties: {
+												regions: { type: "array", items: { type: "string" } },
+												seasons: { type: "array", items: { type: "string" } },
+											},
+										},
 									},
 								},
 							},
 						},
 					},
 					400: {
-						description: "Invalid pagination parameters.",
+						description: "Invalid pagination or filter parameters.",
 						content: {
 							"application/json": {
 								example: {
-									message: "page must be a positive integer and limit must be a positive integer no greater than 100.",
+									message:
+										"page must be a positive integer and limit must be a positive integer no greater than 100.",
 								},
 							},
 						},
@@ -524,8 +798,32 @@ const openApiSpec = {
 		"/api/trains": {
 			get: {
 				tags: ["Trains"],
-				summary: "Get all trains",
-				description: "Returns all available trains.",
+				summary: "Get a paginated list of trains",
+				description:
+					"Returns trains sorted by name ascending, then ID ascending. Out-of-range pages return an empty trains array.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						description: "Positive whole-number page number.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							default: 1,
+						},
+					},
+					{
+						name: "limit",
+						in: "query",
+						description: "Number of trains per page, up to 100.",
+						schema: {
+							type: "integer",
+							minimum: 1,
+							maximum: 100,
+							default: 10,
+						},
+					},
+				],
 				responses: {
 					200: {
 						description: "Trains retrieved successfully.",
@@ -533,6 +831,7 @@ const openApiSpec = {
 							"application/json": {
 								schema: {
 									type: "object",
+									required: ["trains", "pagination"],
 									properties: {
 										trains: {
 											type: "array",
@@ -540,7 +839,67 @@ const openApiSpec = {
 												$ref: "#/components/schemas/Train",
 											},
 										},
+										pagination: {
+											type: "object",
+											required: [
+												"page",
+												"limit",
+												"totalItems",
+												"totalPages",
+												"hasPreviousPage",
+												"hasNextPage",
+											],
+											properties: {
+												page: {
+													type: "integer",
+													minimum: 1,
+													example: 1,
+												},
+												limit: {
+													type: "integer",
+													minimum: 1,
+													maximum: 100,
+													example: 10,
+												},
+												totalItems: {
+													type: "integer",
+													minimum: 0,
+													example: 23,
+												},
+												totalPages: {
+													type: "integer",
+													minimum: 0,
+													example: 3,
+												},
+												hasPreviousPage: {
+													type: "boolean",
+													example: false,
+												},
+												hasNextPage: {
+													type: "boolean",
+													example: true,
+												},
+											},
+										},
 									},
+								},
+							},
+						},
+					},
+					400: {
+						description:
+							"Invalid pagination parameters, unsafe numeric values, or limit above 100.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									required: ["error"],
+									properties: {
+										error: { type: "string" },
+									},
+								},
+								example: {
+									error: "Page and limit must be positive whole numbers.",
 								},
 							},
 						},
@@ -657,7 +1016,8 @@ const openApiSpec = {
 						name: "day",
 						in: "query",
 						required: false,
-						description: "Optional weekday used to filter ticket-class availability.",
+						description:
+							"Optional weekday used to filter ticket-class availability.",
 						schema: {
 							type: "string",
 							enum: [
@@ -726,6 +1086,12 @@ const openApiSpec = {
 				properties: {
 					id: { type: "string", example: "JRDC07XW6Y" },
 					createdAt: { type: "string", format: "date-time" },
+					userId: {
+						type: "string",
+						nullable: true,
+						description:
+							"ID of the user account that created the booking, if any.",
+					},
 					scheduleId: { type: "string" },
 					tripId: { type: "string", example: "winter-wetlands" },
 					ticketClass: { type: "string" },

@@ -3,19 +3,27 @@
 
 <h1><%- title %></h1>
 
-<div id="filters">
-    Search by Region:
-    <select id="region-filter" disabled aria-describedby="filters-coming-soon">
-        <option value="all">All Regions</option>
+<form id="trip-filters">
+    <label for="trip-search">Search trips:</label>
+    <input
+        type="search"
+        id="trip-search"
+        name="search"
+        placeholder="Search by name or description"
+    >
+
+    <label for="region-filter">Search by Region:</label>
+    <select id="region-filter" name="region">
+        <option value="">All Regions</option>
     </select>
 
-    Search by Season:
-    <select id="season-filter" disabled aria-describedby="filters-coming-soon">
-        <option value="all">Any Season</option>
+    <label for="season-filter">Search by Season:</label>
+    <select id="season-filter" name="season">
+        <option value="">Any Season</option>
     </select>
-</div>
 
-<p id="filters-coming-soon">Region and season filters will be available in the next update.</p>
+    <button type="submit">Search</button>
+</form>
 
 <p id="trips-loading">Loading trips...</p>
 

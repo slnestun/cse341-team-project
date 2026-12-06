@@ -24,95 +24,75 @@
 </section>
 
 <template id="booking-template">
-	<article>
+	<article class="booking-card">
 		<h2 class="booking-id"></h2>
 		<p class="booking-trip"></p>
+        <p class="booking-class"></p>
 		<p class="booking-day"></p>
 		<p class="booking-passengers"></p>
+		<div class="booking-actions">
+			<button type="button" class="btn-edit">Edit</button>
+			<button type="button" class="btn-delete">Delete</button>
+		</div>
+		<form class="edit-form" hidden>
+			<label>
+				Ticket Class:
+				<input type="text" name="ticketClass" required />
+			</label>
+			<label>
+				Selected Day:
+				<input type="text" name="selectedDay" required />
+			</label>
+			<button type="submit">Save</button>
+			<button type="button" class="btn-cancel">Cancel</button>
+		</form>
 	</article>
 </template>
 
 <script>
-	// 1. holding the current page number in a variable to manage pagination state
+	// === HELPERS BÁSICOS ===
+	const status = document.querySelector("#bookings-status");
+	const list = document.querySelector("#bookings-list");
+	const template = document.querySelector("#booking-template");
+	const paginationControls = document.querySelector("#pagination-controls");
 	let currentPage = 1;
 
-	const loadBookings = async (page = 1) => {
-		const status = document.querySelector("#bookings-status");
-		const list = document.querySelector("#bookings-list");
-		const template = document.querySelector("#booking-template");
-		const paginationControls = document.querySelector("#pagination-controls");
-
-		// get the filter values from the form
-		const ticketClass = document.querySelector("#ticketClass").value;
-		const startDate = document.querySelector("#startDate").value;
-		const endDate = document.querySelector("#endDate").value;
-
-		status.textContent = "Loading bookings…";
-		currentPage = page;
-
-		try {
-			// Build the API URL with query parameters for pagination and filters
-			let url = `/api/bookings?page=${page}&pageSize=10`;
-			if (ticketClass) url += `&ticketClass=${ticketClass}`;
-			if (startDate) url += `&startDate=${startDate}`;
-			if (endDate) url += `&endDate=${endDate}`;
-
-			const response = await fetch(url);
-
-			if (!response.ok) {
-				const errorData = await response.json();
-				throw new Error(errorData.error || "Unable to load bookings.");
-			}
-
-			const { data, pagination } = await response.json();
-			const fragment = document.createDocumentFragment();
-
-			data.forEach((booking) => {
-				const card = template.content.cloneNode(true);
-
-				card.querySelector(".booking-id").textContent = booking.id;
-				card.querySelector(".booking-trip").textContent = `Trip: ${booking.tripId}`;
-				card.querySelector(".booking-day").textContent = `Day: ${booking.selectedDay}`;
-				card.querySelector(".booking-passengers").textContent =
-					`Passengers: ${booking.passengers ? booking.passengers.length : 0}`;
-
-				fragment.append(card);
-			});
-
-			list.replaceChildren(fragment);
-			
-			status.textContent = data.length === 0
-				? "No bookings found for these filters."
-				: `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total bookings).`;
-
-			renderPagination(pagination);
-
-		} catch (error) {
-			console.error(error);
-			status.textContent = error.message || "Couldn’t load bookings. Please try again.";
-			paginationControls.innerHTML = "";
-		}
+	const setStatus = (message) => {
+		status.textContent = message;
 	};
 
-    document.querySelector("#filter-form").addEventListener("submit", (e) => {
-        e.preventDefault();
-        loadBookings(1); // Reset to page 1 when applying filters
-    });
+	const request = async (url, options = {}) => {
+		const response = await fetch(url, options);
+		const data = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(data.error || "Request failed.");
+		return data;
+	};
 
-    document.querySelector("#clear-filters").addEventListener("click", () => {
-        document.querySelector("#filter-form").reset();
-        loadBookings(1);
-    });
+	const api = {
+		getAll: (queryString = "") => request(`/api/bookings${queryString}`),
+		update: (id, payload) => request(`/api/bookings/${id}`, {
+			method: "PUT",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(payload),
+		}),
+		remove: (id) => request(`/api/bookings/${id}`, { method: "DELETE" }),
+	};
 
-	// show pagination controls based on the metadata from the API
+	const updateCountStatus = () => {
+		const count = list.querySelectorAll(".booking-card").length;
+		setStatus(count === 0 ? "No bookings found." : `${count} bookings loaded.`);
+	};
+
+	const handleError = (error, fallback = "Something went wrong.") => {
+		console.error(error);
+		setStatus(error.message || fallback);
+	};
+
+	// === PAGINACIÓN ===
 	const renderPagination = (pagination) => {
-		const paginationControls = document.querySelector("#pagination-controls");
 		paginationControls.innerHTML = "";
-
-		// if there's only one page, we don't need to show pagination controls
 		if (pagination.totalPages <= 1) return;
 
-		// Prev button
 		const prevLi = document.createElement("li");
 		prevLi.className = `page-item ${!pagination.hasPreviousPage ? 'disabled' : ''}`;
 		prevLi.innerHTML = `<a class="page-link" href="#" tabindex="-1">Previous</a>`;
@@ -122,7 +102,6 @@
 		});
 		paginationControls.appendChild(prevLi);
 
-		//next button
 		const nextLi = document.createElement("li");
 		nextLi.className = `page-item ${!pagination.hasNextPage ? 'disabled' : ''}`;
 		nextLi.innerHTML = `<a class="page-link" href="#">Next</a>`;
@@ -133,7 +112,147 @@
 		paginationControls.appendChild(nextLi);
 	};
 
-	// Iniciar en la página 1
+	// === LÓGICA DE TARJETAS ===
+	const getCardElements = (card) => ({
+		id: card.querySelector(".booking-id"),
+		trip: card.querySelector(".booking-trip"),
+		ticketClass: card.querySelector(".booking-class"),
+		day: card.querySelector(".booking-day"),
+		passengers: card.querySelector(".booking-passengers"),
+		editBtn: card.querySelector(".btn-edit"),
+		deleteBtn: card.querySelector(".btn-delete"),
+		cancelBtn: card.querySelector(".btn-cancel"),
+		form: card.querySelector(".edit-form"),
+	});
+
+	const paintStatic = (els, booking) => {
+		els.id.textContent = booking.id;
+		els.trip.textContent = `Trip: ${booking.tripId}`;
+		els.passengers.textContent = `Passengers: ${booking.passengers ? booking.passengers.length : 0}`;
+	};
+
+	const paintEditable = (els, booking) => {
+		els.ticketClass.textContent = `Class: ${booking.ticketClass}`;
+		els.day.textContent = `Day: ${booking.selectedDay}`;
+	};
+
+	const resetForm = (els, booking) => {
+		els.form.elements.ticketClass.value = booking.ticketClass;
+		els.form.elements.selectedDay.value = booking.selectedDay;
+	};
+
+	const setupEdit = (els, booking) => {
+		els.editBtn.addEventListener("click", () => {
+			els.form.hidden = !els.form.hidden;
+		});
+
+		els.cancelBtn.addEventListener("click", () => {
+			resetForm(els, booking);
+			els.form.hidden = true;
+		});
+
+		els.form.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			const payload = {
+				ticketClass: els.form.elements.ticketClass.value.trim(),
+				selectedDay: els.form.elements.selectedDay.value.trim(),
+			};
+			try {
+				const { booking: updated } = await api.update(booking.id, payload);
+				Object.assign(booking, {
+					ticketClass: updated.ticketClass,
+					selectedDay: updated.selectedDay,
+				});
+				paintEditable(els, booking);
+				els.form.hidden = true;
+				setStatus(`Booking ${booking.id} updated.`);
+			} catch (error) {
+				handleError(error, "Unable to update booking.");
+			}
+		});
+	};
+
+	const setupDelete = (card, els, booking) => {
+		els.deleteBtn.addEventListener("click", async () => {
+			if (!window.confirm(`Are you sure you want to delete booking ${booking.id}?`)) return;
+			try {
+				await api.remove(booking.id);
+				card.remove();
+				updateCountStatus();
+			} catch (error) {
+				handleError(error, "Unable to delete booking.");
+			}
+		});
+	};
+
+	const renderBookingCard = (booking) => {
+		const card = template.content.cloneNode(true).querySelector(".booking-card");
+		const els = getCardElements(card);
+		paintStatic(els, booking);
+		paintEditable(els, booking);
+		resetForm(els, booking);
+		setupEdit(els, booking);
+		setupDelete(card, els, booking);
+		return card;
+	};
+
+	// === CARGA PRINCIPAL ===
+	const loadBookings = async (page = 1) => {
+		setStatus("Loading bookings…");
+		currentPage = page;
+
+		const ticketClass = document.querySelector("#ticketClass").value;
+		const startDate = document.querySelector("#startDate").value;
+		const endDate = document.querySelector("#endDate").value;
+
+		let url = `/api/bookings?page=${page}&pageSize=10`;
+		if (ticketClass) url += `&ticketClass=${ticketClass}`;
+		if (startDate) url += `&startDate=${startDate}`;
+		if (endDate) url += `&endDate=${endDate}`;
+
+		try {
+			const response = await fetch(url);
+			if (!response.ok) {
+				const errorData = await response.json();
+				throw new Error(errorData.error || "Unable to load bookings.");
+			}
+
+			// Soporta si la API devuelve { data, pagination } o { bookings }
+			const json = await response.json();
+			const bookingsData = json.data || json.bookings || [];
+			const pagination = json.pagination || { page: 1, totalPages: 1, totalItems: bookingsData.length, hasPreviousPage: false, hasNextPage: false };
+
+			const fragment = document.createDocumentFragment();
+			bookingsData.forEach((booking) => {
+				fragment.appendChild(renderBookingCard(booking));
+			});
+
+			list.replaceChildren(fragment);
+			
+			setStatus(bookingsData.length === 0
+				? "No bookings found for these filters."
+				: `Showing page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total bookings).`);
+
+			renderPagination(pagination);
+
+		} catch (error) {
+			console.error(error);
+			setStatus(error.message || "Couldn’t load bookings. Please try again.");
+			paginationControls.innerHTML = "";
+		}
+	};
+
+	document.querySelector("#filter-form").addEventListener("submit", (e) => {
+		e.preventDefault();
+		loadBookings(1); // Reset to page 1 when applying filters
+	});
+
+	document.querySelector("#clear-filters").addEventListener("click", () => {
+		document.querySelector("#filter-form").reset();
+		loadBookings(1);
+	});
+
+	// Iniciar
 	loadBookings(1);
 </script>
 

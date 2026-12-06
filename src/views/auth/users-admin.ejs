@@ -7,11 +7,44 @@
 
         <div id="users-message" role="status" aria-live="polite"></div>
 
+        <div class="users-filters">
+            <div class="form-group">
+                <label for="users-search">Search users</label>
+                <input
+                    id="users-search"
+                    type="search"
+                    placeholder="Search name, username, or email..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="users-role-filter">Filter by role</label>
+                <select id="users-role-filter">
+                    <option value="">All roles</option>
+                    <option value="customer">Customer</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+        </div>
+
         <div id="users-loading">
             <p>Loading users...</p>
         </div>
 
         <div id="users-container"></div>
+
+        <div id="users-pagination" class="users-pagination" hidden>
+            <button id="users-previous" type="button" disabled>
+                Previous
+            </button>
+
+            <span id="users-page-info" aria-live="polite"></span>
+
+            <button id="users-next" type="button" disabled>
+                Next
+            </button>
+        </div>
     </section>
 </main>
 

@@ -22,6 +22,7 @@ const passengerSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      lowercase: true,
     },
   },
 );
@@ -33,6 +34,11 @@ const bookingSchema = new mongoose.Schema(
       required: true,
       unique: true,
       trim: true,
+    },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     createdAt: {
       type: String,

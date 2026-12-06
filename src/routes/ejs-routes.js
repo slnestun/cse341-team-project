@@ -1,5 +1,6 @@
-
 import { Router } from "express";
+import { usersAdminPage } from "../controllers/users.js";
+import { requirePageLogin, requirePageRole } from "../middleware/auth.js";
 import { homePage, aboutPage, testErrorPage } from "./index.js";
 import { trainsPage } from "./trains.js";
 import {
@@ -8,34 +9,31 @@ import {
 	tripsAdminPage,
 } from "../controllers/trips.js";
 import {
-    bookingsAdminPage,
-    bookingPage,
-    processBookingRequest,
-    confirmationPage,
+	bookingsAdminPage,
+	bookingPage,
+	processBookingRequest,
+	confirmationPage,
 } from "../controllers/bookings.js";
 import {
-    adminDashboardPage,
-    login,
-    loginPage,
-    logout,
-    register,
-    registerPage,
+	adminDashboardPage,
+	login,
+	loginPage,
+	logout,
+	register,
+	registerPage,
+	userDashboardPage,
 } from "../controllers/auth.js";
-import { usersAdminPage } from "../controllers/users.js";
-import {
-    requirePageLogin,
-    requirePageRole
-} from "../middleware/auth.js";
 
 const router = Router();
 
+// EJS routes
 router.get("/", homePage);
 router.get("/about", aboutPage);
 router.get("/trains", trainsPage);
 
+// Trip-related routes
 router.get("/trips", listTripsPage);
 router.get("/trips/:tripId", tripDetailsPage);
-router.get("/trips-admin", requirePageRole("admin"), tripsAdminPage);
 
 router.get("/register", registerPage);
 router.post("/register", register);
@@ -45,14 +43,16 @@ router.post("/logout", logout);
 
 router.get("/admin", requirePageRole("admin"), adminDashboardPage);
 
-// Protected User Admin page
+router.get("/dashboard", requirePageLogin, userDashboardPage);
+
 router.get("/users-admin", requirePageLogin, usersAdminPage);
 
-router.get("/bookings-admin", bookingsAdminPage);
+router.get("/bookings-admin", requirePageRole("admin"), bookingsAdminPage);
 router.get("/trips/booking/:scheduleId", bookingPage);
 router.post("/trips/book", processBookingRequest);
 router.get("/trips/confirmation/:confirmationId", confirmationPage);
 
+// Error testing route
 router.get("/500", testErrorPage);
 
 router.get("/trips-admin", requirePageRole("admin"), (req, res) => {
