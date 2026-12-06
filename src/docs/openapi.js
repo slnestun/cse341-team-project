@@ -331,9 +331,113 @@ const openApiSpec = {
 		"/api/bookings": {
 			get: {
 				tags: ["Bookings"],
-				summary: "Get all bookings",
+						"/api/bookings": {
+			get: {
+				tags: ["Bookings"],
+				summary: "Get a paginated list of bookings",
 				description:
-					"Admins receive all bookings. Customers receive only their own bookings: those linked to their account (`userId`) or that include their email in `passengers`. Requires authentication.",
+					"Returns bookings in stable, paginated result sets. Admins receive all bookings. Customers receive only their own bookings: those linked to their account (`userId`) or that include their email in `passengers`. Requires authentication.",
+				parameters: [
+					{
+						name: "page",
+						in: "query",
+						description: "Page number to return. Defaults to 1.",
+						schema: { type: "integer", minimum: 1, default: 1 },
+					},
+					{
+						name: "pageSize",
+						in: "query",
+						description: "Number of bookings per page. Defaults to 10 and cannot exceed 50.",
+						schema: { type: "integer", minimum: 1, maximum: 50, default: 10 },
+					},
+					{
+						name: "sort",
+						in: "query",
+						description: "Field to sort by.",
+						schema: { type: "string", enum: ["bookingDate", "createdAt", "ticketClass", "totalPrice"], default: "createdAt" },
+					},
+					{
+						name: "order",
+						in: "query",
+						description: "Sort direction.",
+						schema: { type: "string", enum: ["asc", "desc"], default: "asc" },
+					},
+					{
+						name: "ticketClass",
+						in: "query",
+						description: "Filter by ticket class (standard, premium, first).",
+						schema: { type: "string", enum: ["standard", "premium", "first"] },
+					},
+					{
+						name: "startDate",
+						in: "query",
+						description: "Filter bookings created on or after this date (YYYY-MM-DD).",
+						schema: { type: "string", format: "date" },
+					},
+					{
+						name: "endDate",
+						in: "query",
+						description: "Filter bookings created on or before this date (YYYY-MM-DD).",
+						schema: { type: "string", format: "date" },
+					},
+				],
+				responses: {
+					200: {
+						description: "Bookings retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										data: {
+											type: "array",
+											items: {
+												$ref: "#/components/schemas/Booking",
+											},
+										},
+										pagination: {
+											type: "object",
+											properties: {
+												page: { type: "integer", example: 1 },
+												pageSize: { type: "integer", example: 10 },
+												totalItems: { type: "integer", example: 24 },
+												totalPages: { type: "integer", example: 3 },
+												hasNextPage: { type: "boolean", example: true },
+												hasPreviousPage: { type: "boolean", example: false },
+											},
+										},
+										sort: {
+											type: "object",
+											properties: {
+												field: { type: "string", example: "createdAt" },
+												order: { type: "string", example: "asc" },
+											},
+										},
+										filters: {
+											type: "object",
+											properties: {
+												ticketClass: { type: "string", nullable: true },
+												startDate: { type: "string", nullable: true },
+												endDate: { type: "string", nullable: true },
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+					400: {
+						description: "Invalid query parameters.",
+					},
+					401: {
+						description: "Authentication required.",
+					},
+					500: {
+						description: "Unable to load bookings.",
+					},
+				},
+			},
+		},
 				responses: {
 					200: {
 						description: "Bookings retrieved successfully.",
