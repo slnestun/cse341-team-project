@@ -175,4 +175,108 @@ describe("GET /api/trains", () => {
 
 		expect(new Set(allIds).size).toBe(23);
 	});
+	test.each([
+		["e353", ["series-e353"]],
+		["jr west", ["series-287"]],
+		["PANORAMIC", ["series-e353"]],
+	])("searches trains for %s", async (search, expectedIds) => {
+		const response = await request(app).get("/api/trains").query({ search });
+
+		expect(response.status).toBe(200);
+		expect(response.body.trains.map((train) => train.id)).toEqual(expectedIds);
+		expect(response.body.filters).toEqual({ search });
+		expect(response.body.pagination.totalItems).toBe(expectedIds.length);
+	});
+	test("paginates search results using matching totals", async () => {
+		const response = await request(app)
+			.get("/api/trains")
+			.query({ search: "JR", page: 2, limit: 2 });
+
+		expect(response.status).toBe(200);
+		expect(response.body.trains.map((train) => train.id)).toEqual([
+			"series-e353",
+		]);
+		expect(response.body.filters).toEqual({ search: "JR" });
+
+		expect(response.body.pagination).toEqual({
+			page: 2,
+			limit: 2,
+			totalItems: 3,
+			totalPages: 2,
+			hasPreviousPage: true,
+			hasNextPage: false,
+		});
+	});
+
+	test("returns an empty page when no trains match", async () => {
+		const response = await request(app)
+			.get("/api/trains")
+			.query({ search: "zzzzzz" });
+
+		expect(response.status).toBe(200);
+		expect(response.body.trains).toEqual([]);
+		expect(response.body.filters).toEqual({ search: "zzzzzz" });
+
+		expect(response.body.pagination).toEqual({
+			page: 1,
+			limit: 10,
+			totalItems: 0,
+			totalPages: 0,
+			hasPreviousPage: false,
+			hasNextPage: false,
+		});
+	});
+	test.each(["search=JR&search=West", "search[name]=JR"])(
+		"rejects non-string search: %s",
+		async (query) => {
+			const response = await request(app).get(`/api/trains?${query}`);
+
+			expect(response.status).toBe(400);
+			expect(response.body.error).toBe("Search must be a string.");
+		},
+	);
+
+	test("rejects search longer than 100 characters", async () => {
+		const response = await request(app)
+			.get("/api/trains")
+			.query({ search: "a".repeat(101) });
+
+		expect(response.status).toBe(400);
+		expect(response.body.error).toBe("Search cannot exceed 100 characters.");
+	});
+	test.each([
+		["  JR  ", "JR", 3],
+		["   ", "", 4],
+		["", "", 4],
+	])("normalizes search %j", async (input, normalized, expectedCount) => {
+		const response = await request(app)
+			.get("/api/trains")
+			.query({ search: input });
+
+		expect(response.status).toBe(200);
+		expect(response.body.filters).toEqual({ search: normalized });
+		expect(response.body.trains).toHaveLength(expectedCount);
+		expect(response.body.pagination.totalItems).toBe(expectedCount);
+	});
+	test("searches special characters literally", async () => {
+		await getDb().collection("trains").insertOne({
+			id: "special-express",
+			name: "Test [Express]+",
+			operator: "Test Railway",
+			type: "Limited Express",
+			maxSpeedKmh: 120,
+			capacity: 200,
+			powerSource: "Electric",
+		});
+
+		const response = await request(app)
+			.get("/api/trains")
+			.query({ search: "[Express]+" });
+
+		expect(response.status).toBe(200);
+		expect(response.body.trains.map((train) => train.id)).toEqual([
+			"special-express",
+		]);
+		expect(response.body.pagination.totalItems).toBe(1);
+	});
 });
