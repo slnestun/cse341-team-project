@@ -1,9 +1,9 @@
 import { describe, test, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
 import request from "supertest";
 import app from "../app.js";
-import { getDb, connectToDb, closeDb } from "../src/db/connect.js"; // Importamos las funciones de conexión
+import { getDb, connectToDb, closeDb } from "../src/db/connect.js"; 
 
-// Simulamos la autenticación
+// mock the auth middleware to simulate different user roles
 vi.mock("../src/middleware/auth.js", async (importOriginal) => {
     const actual = await importOriginal();
     return {
@@ -26,7 +26,7 @@ describe('Bookings API - Write Operations', () => {
     const testBookingId = "WRITE-TEST-BOOKING-123";
 
     beforeAll(async () => {
-        // Asegurarnos de que la DB está conectada en este archivo
+        // Ensurance the DB connection is established before running tests
         await connectToDb();
         db = getDb();
     });
@@ -39,10 +39,10 @@ describe('Bookings API - Write Operations', () => {
     describe('PUT /api/bookings/:id', () => {
         beforeEach(async () => {
             await db.collection("bookings").deleteMany({ id: testBookingId });
-            // Creamos un booking que NO pertenece al user-token (otro userId y otro email)
+            // creating a diferent user booking to test permission checks
             await db.collection("bookings").insertOne({
                 id: testBookingId,
-                userId: "999", // No es el ID del user-token
+                userId: "999", // it's not the same as the user-token user
                 createdAt: new Date().toISOString(),
                 scheduleId: "1",
                 tripId: "1",
@@ -53,7 +53,7 @@ describe('Bookings API - Write Operations', () => {
         });
 
         test('customer can update their own booking', async () => {
-            // Para este test, primero hacemos que el booking SÍ sea suyo
+            //first make sure the booking belongs to the user-token user
             await db.collection("bookings").updateOne(
                 { id: testBookingId },
                 { $set: { userId: "456", "passengers.0.email": "user@test.com" } }
@@ -71,7 +71,7 @@ describe('Bookings API - Write Operations', () => {
         });
 
         test('standard user gets 403 when trying to update another user\'s booking', async () => {
-            // Aquí el booking sigue siendo del "999" y el email es "other@test.com"
+            // Here the booking is owned by userId "999", not "456" (user-token) and email is different
             const response = await request(app)
                 .put(`/api/bookings/${testBookingId}`)
                 .set("Authorization", "Bearer user-token")
@@ -84,7 +84,7 @@ describe('Bookings API - Write Operations', () => {
     // --- DELETE /api/bookings/:id ---
     describe('DELETE /api/bookings/:id', () => {
         beforeEach(async () => {
-            // Recreamos el booking para el test de borrado
+            // mock a booking for deletion tests
             await db.collection("bookings").deleteMany({ id: testBookingId });
             await db.collection("bookings").insertOne({
                 id: testBookingId,
@@ -106,7 +106,7 @@ describe('Bookings API - Write Operations', () => {
             expect(response.status).toBe(200);
             expect(response.body).toHaveProperty("message", "Booking deleted successfully.");
 
-            // Verificamos que ya no existe en la base de datos
+            // Ensure the booking is actually deleted from the database
             const deleted = await db.collection("bookings").findOne({ id: testBookingId });
             expect(deleted).toBeNull();
         });
