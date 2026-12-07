@@ -141,6 +141,30 @@ describe('User API authentication', () => {
         });
     });
 
+    test('allows customers to retrieve their own account by ID', async () => {
+        const response = await customerAgent.get(
+            `/api/users/${customer._id}`
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.email).toBe('customer@example.com');
+        expect(response.body.username).toBe('testcustomer');
+        expect(response.body.role.name).toBe('customer');
+        expect(response.body).not.toHaveProperty('passwordHash');
+    });
+
+    test('allows admins to retrieve another user account by ID', async () => {
+        const response = await adminAgent.get(
+            `/api/users/${anotherCustomer._id}`
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.email).toBe('another@example.com');
+        expect(response.body.username).toBe('anothercustomer');
+        expect(response.body.role.name).toBe('customer');
+        expect(response.body).not.toHaveProperty('passwordHash');
+    });
+
     test('returns pagination metadata for the default page', async () => {
         const response = await adminAgent.get('/api/users');
 
@@ -363,13 +387,11 @@ describe('User API authentication', () => {
 
     test('rejects non-string search parameters', async () => {
         const response = await adminAgent.get(
-        '/api/users?search=customer&search=admin'
+            '/api/users?search=customer&search=admin'
         );
 
         expect(response.status).toBe(400);
-        expect(response.body.error).toBe('Search must be a string'
-
-        );
+        expect(response.body.error).toBe('Search must be a string');
     });
 
     test('does not interpret search input as a regular expression', async () => {
