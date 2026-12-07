@@ -2,7 +2,7 @@ import { describe, test, expect, vi } from "vitest";
 import request from "supertest";
 import app from "../app.js";
 
-// Simulamos la autenticación para que los tests pasen sin pelear con la base de datos
+// Mock the authentication middleware to bypass actual authentication for testing purposes
 vi.mock("../src/middleware/auth.js", async (importOriginal) => {
     const actual = await importOriginal();
     return {
