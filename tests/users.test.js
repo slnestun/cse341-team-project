@@ -363,13 +363,11 @@ describe('User API authentication', () => {
 
     test('rejects non-string search parameters', async () => {
         const response = await adminAgent.get(
-        '/api/users?search=customer&search=admin'
+            '/api/users?search=customer&search=admin'
         );
 
         expect(response.status).toBe(400);
-        expect(response.body.error).toBe('Search must be a string'
-
-        );
+        expect(response.body.error).toBe('Search must be a string');
     });
 
     test('does not interpret search input as a regular expression', async () => {
@@ -380,6 +378,31 @@ describe('User API authentication', () => {
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(0);
         expect(response.body.pagination.totalItems).toBe(0);
+    });
+
+    test('returns empty results and correct metadata when search has no matches', async () => {
+        const search = 'NoSuchUser999';
+
+        const response = await adminAgent.get(
+            `/api/users?search=${search}`
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toEqual([]);
+
+        expect(response.body.pagination).toMatchObject({
+            currentPage: 1,
+            pageSize: 10,
+            totalItems: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false
+        });
+
+        expect(response.body.filters).toMatchObject({
+            role: null,
+            search
+        });
     });
 });
 
