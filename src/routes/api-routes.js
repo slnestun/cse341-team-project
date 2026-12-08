@@ -4,7 +4,11 @@ import {
 	updateBooking,
 	deleteBooking,
 } from "../controllers/bookings.js";
-import { getSchedulesForTripAndMonth } from "../controllers/schedules.js";
+import {
+	getSchedulesForTripAndMonth,
+	getAllSchedules,
+	getScheduleById,
+} from "../controllers/schedules.js";
 import {
 	getAllTrips,
 	getTripById,
@@ -52,6 +56,8 @@ router.get("/api/trains/:id", getTrainById);
 
 // Schedule routes
 router.get("/api/trips/:id/schedules", getSchedulesForTripAndMonth);
+router.get("/api/schedules", getAllSchedules);
+router.get("/api/schedules/:id", getScheduleById);
 
 router.get("/api/bookings", requireApiLogin, getAllBookings);
 router.put("/api/bookings/:id", requireApiLogin, updateBooking);
