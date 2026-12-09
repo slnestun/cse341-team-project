@@ -1,5 +1,19 @@
 import { getDb } from "../db/connect.js";
 
+export async function getAllSchedules() {
+	const db = getDb();
+
+	return db.collection("schedules").find({}).toArray();
+}
+
+export async function getScheduleById(id) {
+	const db = getDb();
+
+	return db.collection("schedules").findOne({
+		id: Number(id),
+	});
+}
+
 export async function getSchedulesByTripId(tripId, month) {
 	const db = getDb();
 
