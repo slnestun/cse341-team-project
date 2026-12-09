@@ -670,6 +670,34 @@ const openApiSpec = {
 					},
 				},
 			},
+			post: {
+				tags: ["Trips"],
+				summary: "Create a trip",
+				description: "Creates a new trip. Requires an authenticated administrator.",
+				requestBody: {
+					required: true,
+					content: {
+						"application/json": {
+							schema: { $ref: "#/components/schemas/Trip" },
+						},
+					},
+				},
+				responses: {
+					201: {
+						description: "Trip created successfully.",
+						content: {
+							"application/json": {
+								schema: { $ref: "#/components/schemas/Trip" },
+							},
+						},
+					},
+					400: { description: "Invalid trip details." },
+					401: { description: "Authentication required." },
+					403: { description: "Administrator access required." },
+					409: { description: "A trip with this ID already exists." },
+					500: { description: "Unable to create trip." },
+				},
+			},
 		},
 		"/api/trips/{id}": {
 			get: {

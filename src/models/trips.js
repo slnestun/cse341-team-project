@@ -8,6 +8,11 @@ export async function getAllTrips() {
 	return trip.find({}).lean();
 }
 
+export async function createTrip(tripData) {
+	const createdTrip = await trip.create(tripData);
+	return createdTrip.toObject();
+}
+
 export async function updateTrip(id, changes) {
 	return trip
 		.findOneAndUpdate(
@@ -59,7 +64,6 @@ export async function getPaginatedTrips({ page, limit, filters = {} }) {
 
   return { trips, totalItems };
 }
-
 export async function getTripFilterOptions() {
   const [regions, seasons] = await Promise.all([
     trip.distinct('region'),

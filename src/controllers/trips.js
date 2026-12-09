@@ -2,6 +2,7 @@ import {
     getPaginatedTrips,
     getTripFilterOptions,
     getTripById as findTripById,
+    createTrip as saveNewTrip,
     updateTrip as saveTripChanges,
     deleteTrip as removeTrip
 } from '../models/trips.js';
@@ -108,6 +109,43 @@ const getAllTrips = async (req, res) => {
         });
     }
 };
+
+// POST /api/trips
+export async function createTrip(req, res) {
+	try {
+		const tripId = req.body?.id;
+
+		if (typeof tripId === "string" && tripId.trim()) {
+			const existingTrip = await findTripById(tripId.trim());
+
+			if (existingTrip) {
+				return res.status(409).json({
+					message: "A trip with this ID already exists.",
+				});
+			}
+		}
+
+		const createdTrip = await saveNewTrip(req.body ?? {});
+		return res.status(201).json(createdTrip);
+	} catch (error) {
+		if (error.name === "ValidationError" || error.name === "CastError") {
+			return res.status(400).json({
+				message: "Invalid trip details.",
+			});
+		}
+
+		if (error.code === 11000) {
+			return res.status(409).json({
+				message: "A trip with this ID already exists.",
+			});
+		}
+
+		console.error("Error creating trip:", error);
+		return res.status(500).json({
+			message: "Unable to create trip.",
+		});
+	}
+}
 
 // GET /api/trips/:id
 const getTripById = async (req, res) => {
