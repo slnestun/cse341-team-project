@@ -8,6 +8,10 @@ describe('GET /api/trips query behavior', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.trips).toHaveLength(2);
+        expect(response.body.trips.map((trip) => trip.id)).toEqual([
+            'sakura-valley',
+            'winter-wetlands'
+        ]);
         expect(response.body.pagination).toEqual({
             page: 2,
             limit: 4,
