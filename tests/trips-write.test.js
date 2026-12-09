@@ -114,6 +114,35 @@ describe('Trips API write endpoints', () => {
         expect(savedTrip).toMatchObject(changes);
     });
 
+    test('returns 403 and preserves the trip when a non-admin updates it', async () => {
+        const agent = await createAuthenticatedAgent({ role: 'customer' });
+        const originalTrip = await Trip.findOne({
+            id: 'alpine-panorama'
+        }).lean();
+        const changes = {
+            name: 'Unauthorized update attempt',
+            description: 'This update must not be saved.',
+            startStation: 'nagoya',
+            endStation: 'toyama',
+            activeScheduleIds: []
+        };
+
+        const response = await agent
+            .put('/api/trips/alpine-panorama')
+            .send(changes);
+
+        expect(response.status).toBe(403);
+        expect(response.body).toEqual({ message: 'Forbidden' });
+
+        const savedTrip = await Trip.findOne({ id: 'alpine-panorama' }).lean();
+        expect(savedTrip).toMatchObject({
+            name: originalTrip.name,
+            description: originalTrip.description,
+            startStation: originalTrip.startStation,
+            endStation: originalTrip.endStation
+        });
+    });
+
     test('deletes a seeded trip for an authenticated administrator', async () => {
         const agent = await createAuthenticatedAgent();
         const response = await agent.delete('/api/trips/coastal-breeze');
@@ -122,5 +151,24 @@ describe('Trips API write endpoints', () => {
 
         const deletedTrip = await Trip.findOne({ id: 'coastal-breeze' }).lean();
         expect(deletedTrip).toBeNull();
+    });
+
+    test('returns 403 and preserves the trip when a non-admin deletes it', async () => {
+        const agent = await createAuthenticatedAgent({ role: 'customer' });
+        const originalTrip = await Trip.findOne({
+            id: 'coastal-breeze'
+        }).lean();
+
+        const response = await agent.delete('/api/trips/coastal-breeze');
+
+        expect(response.status).toBe(403);
+        expect(response.body).toEqual({ message: 'Forbidden' });
+
+        const savedTrip = await Trip.findOne({ id: 'coastal-breeze' }).lean();
+        expect(savedTrip).toMatchObject({
+            id: originalTrip.id,
+            name: originalTrip.name,
+            description: originalTrip.description
+        });
     });
 });
