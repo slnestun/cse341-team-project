@@ -331,9 +331,37 @@ const openApiSpec = {
 		"/api/bookings": {
 			get: {
 				tags: ["Bookings"],
-				summary: "Get all bookings",
-				description:
-					"Admins receive all bookings. Customers receive only their own bookings: those linked to their account (`userId`) or that include their email in `passengers`. Requires authentication.",
+					200: {
+						description: "Bookings retrieved successfully.",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										data: {
+											type: "array",
+											items: {
+												$ref: "#/components/schemas/Booking",
+											},
+										},
+										pagination: {
+											type: "object",
+											properties: {
+												page: { type: "integer", example: 1 },
+												pageSize: { type: "integer", example: 10 },
+												totalItems: { type: "integer", example: 24 },
+												totalPages: { type: "integer", example: 3 },
+												hasNextPage: { type: "boolean", example: true },
+												hasPreviousPage: { type: "boolean", example: false },
+											},
+										},
+										sort: { ... }, 
+										filters: { ... }
+									},
+								},
+							},
+						},
+					},
 				responses: {
 					200: {
 						description: "Bookings retrieved successfully.",
@@ -342,15 +370,46 @@ const openApiSpec = {
 								schema: {
 									type: "object",
 									properties: {
-										bookings: {
+										data: {
 											type: "array",
 											items: {
 												$ref: "#/components/schemas/Booking",
 											},
 										},
+										pagination: {
+											type: "object",
+											properties: {
+												page: { type: "integer", example: 1 },
+												pageSize: { type: "integer", example: 10 },
+												totalItems: { type: "integer", example: 24 },
+												totalPages: { type: "integer", example: 3 },
+												hasNextPage: { type: "boolean", example: true },
+												hasPreviousPage: { type: "boolean", example: false },
+											},
+										},
+										sort: {
+											type: "object",
+											properties: {
+												field: { type: "string", example: "createdAt" },
+												order: { type: "string", example: "asc" },
+											},
+										},
+										filters: {
+											type: "object",
+											example: {}, 
+										},
 									},
 								},
-								example: { bookings: [] },
+							},
+						},
+					},
+					400: {
+						description: "Invalid query parameters.",
+						content: {
+							"application/json": {
+								example: {
+									error: "page must be an integer >= 1 and pageSize an integer between 1 and 50",
+								},
 							},
 						},
 					},
