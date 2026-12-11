@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import app from '../app.js';
-import { createUser } from '../src/models/users.js';
+import { createUser, verifyPassword } from '../src/models/users.js';
 import User from '../src/models/schemas/users.js';
 import Role from '../src/models/schemas/roles.js';
 
@@ -82,6 +82,117 @@ beforeEach(async () => {
 
     customerAgent = await login('customer@example.com');
     adminAgent = await login('admin@example.com');
+});
+
+describe('User registration', () => {
+    test('creates a user and redirects to login', async () => {
+        const response = await request(app)
+            .post('/register')
+            .type('form')
+            .send({
+                displayName: 'New User',
+                username: 'newuser',
+                email: 'newuser@example.com',
+                password: 'NewPassword123'
+            });
+
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toBe('/login');
+
+        const createdUser = await User.findOne({
+            email: 'newuser@example.com'
+        }).populate('role');
+
+        expect(createdUser).not.toBeNull();
+        expect(createdUser.displayName).toBe('New User');
+        expect(createdUser.username).toBe('newuser');
+        expect(createdUser.role.name).toBe('customer');
+        expect(createdUser.passwordHash).not.toBe('NewPassword123');
+
+        expect(
+            await verifyPassword('NewPassword123', createdUser.passwordHash)
+        ).toBe(true);
+    });
+
+    test('rejects registration when required fields are missing', async () => {
+        const response = await request(app)
+            .post('/register')
+            .type('form')
+            .send({
+                displayName: 'New User',
+                username: '',
+                email: 'newuser@example.com',
+                password: 'NewPassword123'
+            });
+
+        expect(response.status).toBe(400);
+        expect(response.text).toContain(
+            'Display name, username, email, and password are required.'
+        );
+
+        const createdUser = await User.findOne({
+            email: 'newuser@example.com'
+        });
+
+        expect(createdUser).toBeNull();
+    });
+
+    test('rejects passwords shorter than 8 characters', async () => {
+        const response = await request(app)
+            .post('/register')
+            .type('form')
+            .send({
+                displayName: 'New User',
+                username: 'newuser',
+                email: 'newuser@example.com',
+                password: 'short'
+            });
+
+        expect(response.status).toBe(400);
+        expect(response.text).toContain(
+            'Password must contain at least 8 characters.'
+        );
+
+        const createdUser = await User.findOne({
+            email: 'newuser@example.com'
+        });
+
+        expect(createdUser).toBeNull();
+    });
+
+    test('rejects registration with an existing email', async () => {
+        const response = await request(app)
+            .post('/register')
+            .type('form')
+            .send({
+                displayName: 'New User',
+                username: 'differentuser',
+                email: 'customer@example.com',
+                password: 'NewPassword123'
+            });
+
+        expect(response.status).toBe(409);
+        expect(response.text).toContain(
+            'That username or email address is already registered.'
+        );
+    });
+
+    test('rejects registration with an existing username', async () => {
+        const response = await request(app)
+            .post('/register')
+            .type('form')
+            .send({
+                displayName: 'New User',
+                username: 'testcustomer',
+                email: 'different@example.com',
+                password: 'NewPassword123'
+            });
+
+        expect(response.status).toBe(409);
+        expect(response.text).toContain(
+            'That username or email address is already registered.'
+        );
+    });
 });
 
 describe('User Admin page', () => {
@@ -274,9 +385,7 @@ describe('User API authentication', () => {
     // Role filter tests.
 
     test('filters users by customer role', async () => {
-        const response = await adminAgent.get(
-            '/api/users?role=customer'
-        );
+        const response = await adminAgent.get('/api/users?role=customer');
 
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(2);
@@ -289,9 +398,7 @@ describe('User API authentication', () => {
     });
 
     test('filters users by admin role', async () => {
-        const response = await adminAgent.get(
-            '/api/users?role=admin'
-        );
+        const response = await adminAgent.get('/api/users?role=admin');
 
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(1);
@@ -362,9 +469,7 @@ describe('User API authentication', () => {
     // Search and filter validation tests.
 
     test('rejects an invalid role filter', async () => {
-        const response = await adminAgent.get(
-            '/api/users?role=superadmin'
-        );
+        const response = await adminAgent.get('/api/users?role=superadmin');
 
         expect(response.status).toBe(400);
         expect(response.body.error).toBe(
@@ -395,9 +500,7 @@ describe('User API authentication', () => {
     });
 
     test('does not interpret search input as a regular expression', async () => {
-        const response = await adminAgent.get(
-            '/api/users?search=%5B'
-        );
+        const response = await adminAgent.get('/api/users?search=%5B');
 
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(0);
