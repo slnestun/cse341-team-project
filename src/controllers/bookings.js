@@ -40,24 +40,101 @@ const canAccessBooking = (user, booking) => {
 
 export async function getAllBookings(req, res) {
 	try {
+		// 1. Autenticación (De la versión vieja de main)
 		const currentUser = req.user || req.session?.user;
-
 		if (!currentUser) {
 			return res.status(401).json({
 				error: "Authentication required.",
 			});
 		}
 
-		const bookings = isAdmin(currentUser)
-			? await findAllBookings()
-			: await getBookingByPassengerEmail(currentUser.email, currentUser.id);
-		return res.status(200).json({ bookings });
+		const db = getDb();
+		const collection = db.collection("bookings");
+
+		// 2. Paginación (De tu versión nueva)
+		const page = req.query.page ? parseInt(req.query.page, 10) : 1;
+		const pageSize = req.query.pageSize ? parseInt(req.query.pageSize, 10) : 10;
+
+		if (isNaN(page) || page < 1 || isNaN(pageSize) || pageSize < 1 || pageSize > 50) {
+			return res.status(400).json({
+				error: "page must be an integer >= 1 and pageSize an integer between 1 and 50",
+			});
+		}
+
+		// 3. Sorting
+		const sortField = req.query.sort || "createdAt";
+		const order = String(req.query.order || "asc").toLowerCase();
+		const sortDirection = order === "desc" ? -1 : 1;
+
+		// 4. Filtros
+		const filter = {};
+		const appliedFilters = { ticketClass: null, startDate: null, endDate: null };
+
+		if (req.query.ticketClass) {
+			const ticketClass = String(req.query.ticketClass).toLowerCase();
+			const validClasses = ["standard", "premium", "first"]; 
+			if (!validClasses.includes(ticketClass)) {
+				return res.status(400).json({ error: "ticketClass must be standard, premium, or first" });
+			}
+			filter.ticketClass = ticketClass;
+			appliedFilters.ticketClass = ticketClass;
+		}
+
+		if (req.query.startDate || req.query.endDate) {
+			const range = {};
+			if (req.query.startDate) {
+				const start = new Date(req.query.startDate);
+				if (isNaN(start.getTime())) {
+					return res.status(400).json({ error: "startDate must be a valid date" });
+				}
+				start.setUTCHours(0, 0, 0, 0);
+				range.$gte = start.toISOString();
+				appliedFilters.startDate = req.query.startDate;
+			}
+			if (req.query.endDate) {
+				const end = new Date(req.query.endDate);
+				if (isNaN(end.getTime())) {
+					return res.status(400).json({ error: "endDate must be a valid date" });
+				}
+				end.setUTCHours(23, 59, 59, 999);
+				range.$lte = end.toISOString();
+				appliedFilters.endDate = req.query.endDate;
+			}
+			if (range.$gte && range.$lte && range.$gte > range.$lte) {
+				return res.status(400).json({ error: "startDate must be before or equal to endDate" });
+			}
+			filter.createdAt = range; 
+		}
+
+		// 5. Regla de negocio (Admin ve todo, pasajero solo ve lo suyo)
+		if (!isAdmin(currentUser)) {
+
+			filter.passengerEmail = currentUser.email; 
+		}
+
+		// 6. Query a MongoDB (Ahora solo hay UNA declaración de 'bookings')
+		const totalItems = await collection.countDocuments(filter);
+		const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+		const skip = (page - 1) * pageSize;
+
+		const bookings = await collection
+			.find(filter)
+			.sort({ [sortField]: sortDirection })
+			.skip(skip)
+			.limit(pageSize)
+			.toArray();
+
+		// 7. Respuesta
+		return res.status(200).json({
+			data: bookings,
+			pagination: { page, pageSize, totalItems, totalPages, hasNextPage: page < totalPages, hasPreviousPage: page > 1 },
+			sort: { field: sortField, order },
+			filters: appliedFilters,
+		});
+
 	} catch (error) {
 		console.error("Error fetching bookings:", error);
-
-		return res.status(500).json({
-			error: "Unable to load bookings.",
-		});
+		return res.status(500).json({ error: "Unable to load bookings." });
 	}
 }
 export async function updateBooking(req, res) {
